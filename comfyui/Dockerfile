@@ -21,6 +21,13 @@ RUN git clone --depth 1 --branch "${COMFYUI_VERSION}" \
       --index-url https://download.pytorch.org/whl/cu126 \
     && pip install --no-cache-dir -r /opt/comfyui/requirements.txt
 
+# Triton, which PyTorch uses for some GPU kernels, compiles a small helper at
+# first use and fails with "Failed to find C compiler" without gcc. Added as
+# its own layer so the slow torch install above stays cached.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
+
 # Same uid as everything else that writes under COMMON_APPDATA.
 ARG PUID=1000
 ARG PGID=1000
