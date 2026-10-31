@@ -8,6 +8,7 @@
 #   ./scripts/deploy.sh plex        # docker compose -f docker-compose.plex.yml up -d
 #   ./scripts/deploy.sh dns         # docker compose -f docker-compose.dns.yml up -d (Pi-hole)
 #   ./scripts/deploy.sh ai          # docker compose -f docker-compose.ai.yml up -d (Ollama + Open WebUI)
+#   ./scripts/deploy.sh comfyui     # docker compose -f docker-compose.comfyui.yml up -d --build (ComfyUI, on demand)
 #   ./scripts/deploy.sh tdarr       # docker compose -f docker-compose.tdarr.yml up -d
 #   ./scripts/deploy.sh audiomuse   # docker compose -f docker-compose.audiomuse.yml up -d (AudioMuse-AI)
 #   ./scripts/deploy.sh ids         # docker compose -f docker-compose.ids.yml up -d (Suricata + CrowdSec)
@@ -81,6 +82,9 @@ case "$1" in
   ai)
     docker compose -f docker-compose.ai.yml up -d $UP_FLAGS
     ;;
+  comfyui)
+    docker compose -f docker-compose.comfyui.yml up -d --build $UP_FLAGS
+    ;;
   tdarr)
     docker compose -f docker-compose.tdarr.yml up -d $UP_FLAGS
     ;;
@@ -142,11 +146,11 @@ case "${1:-}" in
       exit 1
     fi
     ;;
-  stack|download|plex|dns|ai|tdarr|audiomuse|hermes|ids|i2p|home)
+  stack|download|plex|dns|ai|comfyui|tdarr|audiomuse|hermes|ids|i2p|home)
     deploy_component "$1"
     ;;
   *)
-    echo "Usage: $0 {configured|recovery|stack|download|plex|dns|ai|tdarr|audiomuse|hermes|ids|i2p|home}" >&2
+    echo "Usage: $0 {configured|recovery|stack|download|plex|dns|ai|comfyui|tdarr|audiomuse|hermes|ids|i2p|home}" >&2
     exit 1
     ;;
 esac

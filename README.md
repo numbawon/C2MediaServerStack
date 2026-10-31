@@ -64,6 +64,7 @@ and actually understand what they're running, not just copy-paste it.
 | **Flood** | A second web UI for qBittorrent, beside its own rather than replacing it. See "Flood". |
 | **copyparty** (`files`, `browse`) | File access over the web: `files` read-write over the media and storage roots, `browse` read-only over media. Both Authentik-gated. |
 | **Ollama, Open WebUI** | Local LLM inference on the GPU and its browser front end. Nothing leaves the network. See "Local AI". |
+| **ComfyUI** | Local image generation on the GPU, started on demand and bound to loopback. See "ComfyUI". |
 | **CrowdSec** | Behavioural intrusion prevention. Reads Traefik's access log, decides who is misbehaving, and a Traefik plugin bouncer enforces it. See the bouncer notes in `traefik/dynamic/dynamic.yml`. |
 | **Suricata** (+ `suricata-exporter`) | Network IDS on the host interface, with its findings exported as Prometheus metrics. |
 | **ClamAV** (+ `antivirus-exporter`) | Alert-only malware scanning for completed downloads and the Copyparty upload drop. |
@@ -520,6 +521,7 @@ explicit host-device access.
 | `docker-compose.plex.yml` | Standalone compose | NVIDIA GPU reservation (`deploy.resources.reservations.devices`) and the plain `devices:` key are ignored/unsupported by `docker stack deploy` |
 | `docker-compose.tdarr.yml` | Standalone compose | Same GPU reason as Plex: transcoding needs the NVIDIA runtime |
 | `docker-compose.ai.yml` | Standalone compose | Same GPU reason again: Ollama runs inference on the card |
+| `docker-compose.comfyui.yml` | Standalone compose | GPU reservation again, and it is started only when wanted |
 | `docker-compose.dns.yml` | Standalone compose | Pi-hole needs `network_mode: host` to answer DNS on the real host ports, which Swarm has no equivalent for |
 | `docker-compose.ids.yml` | Standalone compose | Suricata needs `network_mode: host` plus `cap_add` to see the physical interface; an IDS that cannot see `eno1` is pointless |
 | `docker-compose.home.yml` | Generated standalone compose | Home Assistant needs host networking for LAN discovery; Scrutiny needs explicit SMART device mappings. The generated file grants only the devices listed in `SCRUTINY_DEVICES` |
@@ -1710,6 +1712,33 @@ cloudflared tunnel route dns mediastack ai.yourdomain.com
 
 Without it the name simply does not resolve, which looks like the service
 being down rather than like a missing record.
+
+## ComfyUI (image generation)
+
+`docker-compose.comfyui.yml`, deployed with `./scripts/deploy.sh comfyui`
+(builds `comfyui/Dockerfile`, which pins a ComfyUI release and installs the
+CUDA 12.6 build of PyTorch). Same GPU-reservation reasoning as Ollama, so it
+is a standalone compose, and the same Debian-image rule applies.
+
+**On demand, not always on.** It is left out of
+`COMMON_DEPLOYMENT_COMPONENTS` and has `restart: "no"`. A loaded model holds
+VRAM that Plex, Ollama and the desktop share, so start it when you want
+images and stop it afterwards with
+`docker compose -f docker-compose.comfyui.yml down`. `COMFYUI_ARGS` in
+`.env` (default `--lowvram`) is passed straight to ComfyUI; on an 8 GB card
+that is what lets an SDXL checkpoint run alongside a desktop session.
+
+**Loopback only, no Traefik route.** ComfyUI has no authentication and its
+custom-node manager installs and runs arbitrary Python, so anything that can
+reach port 8188 can run code on the host. It is published on
+`127.0.0.1:8188` only. From another machine use an SSH tunnel:
+`ssh -L 8188:127.0.0.1:8188 <host>`.
+
+Everything it keeps is under `COMMON_APPDATA/comfyui`: `models/checkpoints`
+(drop `.safetensors` files here), `input/`, `output/` and `user/`, plus an
+empty `custom_nodes/` that ComfyUI refuses to start without. Leave it empty:
+custom nodes are third-party code. Weights
+can be downloaded again, so only `output/` and `user/` are worth backing up.
 
 ## Hermes Agent (sandboxed)
 

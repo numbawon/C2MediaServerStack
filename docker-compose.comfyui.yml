@@ -1,0 +1,53 @@
+# Standalone (non-swarm) compose -- deployed with:
+#   ./scripts/deploy.sh comfyui
+#
+# ComfyUI, local image generation. Outside the Swarm stack for the same GPU
+# reason as Ollama and Plex: `docker stack deploy` drops GPU reservations.
+#
+# Not in COMMON_DEPLOYMENT_COMPONENTS on purpose. It holds VRAM while a
+# model is loaded and the card is shared with Plex, Ollama and the desktop,
+# so it is started when wanted (`./scripts/deploy.sh comfyui`) and stopped
+# after (`docker compose -f docker-compose.comfyui.yml down`).
+#
+# Loopback only, no Traefik route. ComfyUI has no authentication, and its
+# custom-node manager can install and run arbitrary Python, so anything that
+# can reach the port can run code on this host. From another machine,
+# tunnel: ssh -L 8188:127.0.0.1:8188 <host>.
+
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+
+name: mediastack-comfyui
+
+services:
+  comfyui:
+    logging: *logging
+    build:
+      context: comfyui
+      args:
+        PUID: ${COMMON_PUID}
+        PGID: ${COMMON_PGID}
+    image: comfyui:local
+    container_name: comfyui
+    # Extra ComfyUI flags from .env. `--lowvram` is the default: a quantised
+    # SDXL checkpoint plus the desktop already fills most of an 8 GB card,
+    # and this makes ComfyUI stream weights from RAM instead of failing.
+    command: ${COMFYUI_ARGS:---lowvram}
+    environment:
+      - TZ=${COMMON_TZ}
+    ports:
+      - "127.0.0.1:8188:8188"
+    volumes:
+      # models/ (checkpoints, loras, vae), input/, output/, user/
+      - ${COMMON_APPDATA}/comfyui:/data
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: ${COMMON_NVIDIA_DEVICE_COUNT}
+              capabilities: [gpu]
+    restart: "no"
