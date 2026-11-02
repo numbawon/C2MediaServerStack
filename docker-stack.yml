@@ -1312,6 +1312,56 @@ services:
         - "traefik.http.services.navidrome.loadbalancer.server.port=4533"
 
   # ---------------------------------------------------------------------
+  # Feishin -- alternative web client for Navidrome with a full-screen
+  # now-playing view (art, queue, synced lyrics, visualizer). A static
+  # SPA served by nginx; all the work happens in the browser, which talks
+  # to Navidrome directly.
+  #
+  # Served under /feishin on the Navidrome hostname rather than its own
+  # subdomain, on purpose: the browser then calls Navidrome same-origin,
+  # so the Authentik session cookie that gates Navidrome's /api and /auth
+  # also covers Feishin, and no CORS headers are needed. A separate
+  # hostname would make every call cross-origin and the gated /api would
+  # fail. Same gate as the Navidrome UI itself (household tier).
+  #
+  # SERVER_LOCK pins the server to Navidrome, so people only type their
+  # username and password. `edge`, not `internal`: it holds no secrets and
+  # trusts no headers, it only serves files.
+  # ---------------------------------------------------------------------
+  feishin:
+    logging: *logging
+    image: ghcr.io/jeffvli/feishin:latest
+    # nginx-unprivileged: listens on 9180, runs as a non-root user.
+    cap_drop: [ALL]
+    environment:
+      - TZ=${COMMON_TZ}
+      - PUBLIC_PATH=/feishin
+      - SERVER_NAME=Navidrome
+      - SERVER_TYPE=navidrome
+      - SERVER_URL=https://navidrome.${COMMON_DOMAIN}
+      - SERVER_LOCK=true
+      - ANALYTICS_DISABLED=true
+    networks:
+      - edge
+    deploy:
+      placement:
+        constraints: [node.labels.role == core]
+      labels:
+        - "traefik.enable=true"
+        - "traefik.http.routers.feishin.rule=Host(`navidrome.${COMMON_DOMAIN}`) && PathPrefix(`/feishin`)"
+        - "traefik.http.routers.feishin.entrypoints=web,websecure"
+        # /feishin with no trailing slash makes nginx answer with a 301 to
+        # its own internal port (:9180), which the browser cannot reach.
+        # Add the slash here so nginx never sees the bare path.
+        - "traefik.http.middlewares.feishin-add-slash.redirectregex.regex=^(https?://[^/]+)/feishin$$"
+        - "traefik.http.middlewares.feishin-add-slash.redirectregex.replacement=$${1}/feishin/"
+        - "traefik.http.routers.feishin.middlewares=authentik@file,feishin-add-slash"
+        # Longer-rule catch-all on this host would otherwise win; see the
+        # navidrome-share router above for the same reasoning.
+        - "traefik.http.routers.feishin.priority=1000"
+        - "traefik.http.services.feishin.loadbalancer.server.port=9180"
+
+  # ---------------------------------------------------------------------
   # Komga -- comics and manga server, reading ${COMMON_MEDIA}/Comics.
   # Mylar3 is what fills that tree; this only reads it.
   #

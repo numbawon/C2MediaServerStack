@@ -54,6 +54,7 @@ and actually understand what they're running, not just copy-paste it.
 | **qBittorrent** | Download client, and the only service whose traffic is forced through the VPN. The *arrs used to share its network namespace; they reach indexers through gluetun's HTTP proxy now. |
 | **Plex** | Media server / playback, GPU-transcoded. Deliberately *not* behind the SSO gate -- see "Authentik integration patterns." |
 | **Navidrome** | Music streaming (Subsonic API) -- a dedicated music server, since Plex is only "fine" at it. |
+| **Feishin** | Alternative web client for Navidrome with a full-screen now-playing view (art, queue, synced lyrics, visualizer). Served at `navidrome.<domain>/feishin`, on the Navidrome hostname on purpose: the browser then calls Navidrome same-origin, so the one Authentik session covers both and no CORS setup is needed. Pinned to Navidrome (`SERVER_LOCK`), so people just sign in with their Navidrome account. |
 | **Tautulli** | Plex watch-history/stats. |
 | **Homer** | The dashboard -- one page linking to everything else. |
 | **Organizarr** | Custom-built settings hub for the `*arr` apps -- see below. Admin tier. |
@@ -125,7 +126,7 @@ never needs membership in the narrower groups.
 | Infrastructure | `Admin` | Portainer, Traefik dashboard, web terminal, Pi-hole, Organizarr, Hermes dashboard, Syncthing GUI, Cleanuparr*, Suwayomi, Tidarr, FluxCP |
 | Media management | `Admin`, `Contributor` | Prowlarr, Sonarr, Radarr, Lidarr, LazyLibrarian, Bazarr, qBittorrent |
 | Monitoring | `Admin`, `Metrics` | Grafana, Prometheus, Tautulli, Scrutiny |
-| Household | none (domain-level) | Seerr, Navidrome, Homer, files, browse, Zork |
+| Household | none (domain-level) | Seerr, Navidrome, Feishin, Homer, files, browse, Zork |
 | Family requests | `Admin`, `Contributor`, `Family` | Ombi (music requests) |
 | Not forward-auth gated | see below | Plex, Audiobookshelf, Immich, PinePods, Open WebUI, Cleanuparr, ntfy |
 
