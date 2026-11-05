@@ -217,6 +217,13 @@ services:
       # Komga with no extra library and keeps seeding from there. See the
       # manga section of the README.
       - ${COMMON_MEDIA}/Comics:/comics
+    # Normal footprint is ~0.2 GiB. On 2026-11-04 a full downloads volume
+    # (writes failing with ENOSPC) made libtorrent buffer blocks in RAM and
+    # it grew to 39 GiB, starving the whole host. The cap turns that into a
+    # contained OOM-kill and restart of this one container; memswap_limit
+    # equal to mem_limit keeps it from filling swap on the way there.
+    mem_limit: 4g
+    memswap_limit: 4g
     restart: unless-stopped
 
 networks:
