@@ -161,6 +161,24 @@ groups:
             {{ $labels.device }}. Run
             `btrfs device stats ${COMMON_MEDIA}` and check SMART.
 
+      # The Storage drive is a USB enclosure whose micro-B cable works
+      # loose now and then. The fstab entry is nofail, so boot carries on
+      # without it and the first symptom is services failing to start on
+      # missing bind sources. node-exporter only reports a mountpoint that
+      # is really mounted, so the series vanishing is the signal.
+      - alert: StorageDriveNotMounted
+        expr: absent(node_filesystem_size_bytes{mountpoint="${COMMON_STORAGE}",fstype="btrfs"})
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "${COMMON_STORAGE} is not mounted"
+          description: >-
+            The USB Storage drive has dropped off. Re-seat its cable, then
+            `sudo mount ${COMMON_STORAGE}` and restart the services that bind
+            under it (files, antivirus-exporter). Containers started while
+            it was gone can be holding the empty directory underneath.
+
       - alert: HostMemoryPressure
         expr: >-
           node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
