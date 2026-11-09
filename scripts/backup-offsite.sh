@@ -197,7 +197,16 @@ docker run --rm \
   -e RESTIC_REPOSITORY -e RESTIC_PASSWORD -e B2_ACCOUNT_ID -e B2_ACCOUNT_KEY \
   "${MOUNT_ARGS[@]}" \
   -v "$(pwd)/restic-excludes.txt:/excludes.txt:ro" \
-  restic/restic backup --host "$(hostname)" --exclude-file=/excludes.txt "${PATHS[@]}" || backup_rc=$?
+  restic/restic backup --host "$(uname -n)" --exclude-file=/excludes.txt "${PATHS[@]}" || backup_rc=$?
+
+# restic exit 3 means the snapshot WAS saved but some files vanished or
+# were unreadable mid-run (live SQLite temp files, tdarr scratch). That is
+# a good backup with a warning, not a failed one: paging on it would train
+# everyone to ignore the alert.
+if [ "$backup_rc" -eq 3 ]; then
+  echo "WARNING: restic saved the snapshot but could not read some files (exit 3)." >&2
+  backup_rc=0
+fi
 
 now=$(date +%s)
 last_success=$(read_prev_success)

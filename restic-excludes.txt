@@ -63,3 +63,7 @@
 /data/appdata/plex/Library/Application Support/Plex Media Server/Logs
 /data/appdata/plex/Library/Application Support/Plex Media Server/Crash Reports
 /data/appdata/plex/Library/Application Support/Plex Media Server/Scanners
+
+# SQLite shared-memory index files: rebuilt on open, and they appear and
+# disappear while an app runs, which makes restic exit 3.
+*-shm
