@@ -133,6 +133,11 @@ volumes:
     name: pinepods_db_data
   pinepods_backups:
     name: pinepods_backups
+  # Mattermost's database. Its files (uploads, config, plugins) are bind
+  # mounts under COMMON_CONFIG/mattermost instead, so they sit with the
+  # other app data the local backup already covers.
+  mattermost_db_data:
+    name: mattermost_db_data
   traefik_logs:
     name: traefik_logs
   # The one copy of every locally-built image (PineData, Zork). Worth
@@ -2532,6 +2537,139 @@ services:
         # it breaks push delivery to the mobile app entirely. Do not
         # "fix" this by making it consistent with the other routers.
         - "traefik.http.services.ntfy.loadbalancer.server.port=80"
+
+  # ---------------------------------------------------------------------
+  # Mattermost (Team Edition) -- family chat, and the place AI bots live.
+  #
+  # Public through the Cloudflare tunnel, with no authentik@file
+  # middleware: the mobile and desktop apps cannot complete a forward-auth
+  # redirect, the same reason ntfy and Immich are outside it. Users log in
+  # through Authentik instead, via Mattermost's GitLab OAuth slot (Team
+  # Edition has no generic OIDC; see scripts/authentik-mattermost-app.sh).
+  # Local passwords stay enabled for the first admin and for bot-owner
+  # accounts, so the environment below also hardens them: invite-only
+  # signup, MFA offered, rate limiting, no phone-home.
+  #
+  # `chat` is the network Hermes already shares with ntfy. Bots reach
+  # Mattermost at http://mattermost:8065 over it, without leaving the
+  # sandbox or touching the public hostname.
+  #
+  # First run: the first account created becomes the system admin, so
+  # create it right after deploy (scripts/init-mattermost.sh). Until then
+  # the signup page is the only thing open, and the route is LAN-only
+  # until the Cloudflare DNS route for chat.<domain> is added.
+  # ---------------------------------------------------------------------
+  mattermost-postgres:
+    logging: *logging
+    image: postgres:18
+    cap_drop: [ALL]
+    cap_add: [CHOWN, SETGID, SETUID, DAC_OVERRIDE, FOWNER]
+    environment:
+      - TZ=${COMMON_TZ}
+      - POSTGRES_USER=mattermost
+      - POSTGRES_DB=mattermost
+      - POSTGRES_PASSWORD=${MATTERMOST_DB_PASSWORD}
+      - PGDATA=/var/lib/pgdata/pgdata
+    volumes:
+      - mattermost_db_data:/var/lib/pgdata
+    networks:
+      - internal
+    deploy:
+      placement:
+        constraints: [node.labels.role == core]
+      resources:
+        limits:
+          memory: 1G
+
+  mattermost:
+    logging: *logging
+    image: mattermost/mattermost-team-edition:latest
+    # The image's own user. The bind-mounted directories under
+    # COMMON_CONFIG/mattermost must be owned by 2000:2000.
+    user: "2000:2000"
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - TZ=${COMMON_TZ}
+      - MM_SQLSETTINGS_DRIVERNAME=postgres
+      - MM_SQLSETTINGS_DATASOURCE=postgres://mattermost:${MATTERMOST_DB_PASSWORD}@mattermost-postgres:5432/mattermost?sslmode=disable&connect_timeout=10
+      - MM_BLEVESETTINGS_INDEXDIR=/mattermost/bleve-indexes
+      - MM_SERVICESETTINGS_SITEURL=https://chat.${COMMON_DOMAIN}
+      # Invite-only. Without this anyone who finds the hostname can sign up.
+      - MM_TEAMSETTINGS_ENABLEOPENSERVER=false
+      # Bots and their access tokens are how Hermes and other agents post.
+      - MM_SERVICESETTINGS_ENABLEBOTACCOUNTCREATION=true
+      - MM_SERVICESETTINGS_ENABLEUSERACCESSTOKENS=true
+      # Offered to everyone; Team Edition cannot enforce it.
+      - MM_SERVICESETTINGS_ENABLEMULTIFACTORAUTHENTICATION=true
+      # Behind Traefik every request shares one remote address, so rate
+      # limit per forwarded client address instead.
+      - MM_RATELIMITSETTINGS_ENABLE=true
+      - MM_RATELIMITSETTINGS_VARYBYREMOTEADDR=false
+      - MM_RATELIMITSETTINGS_VARYBYHEADER=X-Forwarded-For
+      # Authentik login. Team Edition has no generic OIDC, but its GitLab
+      # OAuth takes custom endpoints, so Authentik stands in for GitLab.
+      # The client id and secret come from scripts/authentik-mattermost-app.sh
+      # and are written to .env by it. Passwords stay available as a fallback
+      # (and are how the first admin signs in).
+      # Mattermost refuses server-side calls to private addresses, and on
+      # the LAN auth.<domain> resolves to Traefik (split-horizon DNS), so
+      # the token request fails with "address forbidden". Allow that one
+      # host, nothing wider.
+      - MM_SERVICESETTINGS_ALLOWEDUNTRUSTEDINTERNALCONNECTIONS=auth.${COMMON_DOMAIN}
+      - MM_GITLABSETTINGS_ENABLE=true
+      - MM_GITLABSETTINGS_ID=${MATTERMOST_OIDC_CLIENT_ID}
+      - MM_GITLABSETTINGS_SECRET=${MATTERMOST_OIDC_CLIENT_SECRET}
+      - MM_GITLABSETTINGS_SCOPE=
+      - MM_GITLABSETTINGS_AUTHENDPOINT=https://auth.${COMMON_DOMAIN}/application/o/authorize/
+      - MM_GITLABSETTINGS_TOKENENDPOINT=https://auth.${COMMON_DOMAIN}/application/o/token/
+      - MM_GITLABSETTINGS_USERAPIENDPOINT=https://auth.${COMMON_DOMAIN}/application/o/userinfo/
+      - MM_GITLABSETTINGS_BUTTONTEXT=Log in with Authentik
+      # No phone-home.
+      - MM_LOGSETTINGS_ENABLEDIAGNOSTICS=false
+      - MM_SERVICESETTINGS_ENABLESECURITYFIXALERT=false
+    volumes:
+      - ${COMMON_CONFIG}/mattermost/config:/mattermost/config
+      - ${COMMON_CONFIG}/mattermost/data:/mattermost/data
+      - ${COMMON_CONFIG}/mattermost/logs:/mattermost/logs
+      - ${COMMON_CONFIG}/mattermost/plugins:/mattermost/plugins
+      - ${COMMON_CONFIG}/mattermost/client-plugins:/mattermost/client/plugins
+      - ${COMMON_CONFIG}/mattermost/bleve-indexes:/mattermost/bleve-indexes
+    networks:
+      - edge
+      - internal
+      - chat
+    deploy:
+      placement:
+        constraints: [node.labels.role == core]
+      resources:
+        limits:
+          memory: 3G
+      labels:
+        - "traefik.enable=true"
+        - "traefik.http.routers.mattermost.rule=Host(`chat.${COMMON_DOMAIN}`)"
+        - "traefik.http.routers.mattermost.entrypoints=web,websecure"
+        # NO authentik@file middleware: the apps cannot follow it. See the
+        # header comment.
+        # Mattermost 12 hides the SSO button, so a full-page load of /login
+        # is sent straight to the Authentik flow. /login?local=1 still shows
+        # the password form (its own router below) (first admin, break-glass). Client-side moves
+        # inside the app never reach the server, so those are unaffected.
+        - "traefik.http.routers.mattermost-sso.rule=Host(`chat.${COMMON_DOMAIN}`) && Path(`/login`)"
+        - "traefik.http.routers.mattermost-sso.entrypoints=web,websecure"
+        - "traefik.http.routers.mattermost-sso.priority=1000"
+        # The escape hatch is its own, higher-priority router with no
+        # redirect. Traefik redirects keep the query string and a negated
+        # Query() did not exclude it, but QueryRegexp matches reliably.
+        - "traefik.http.routers.mattermost-local.rule=Host(`chat.${COMMON_DOMAIN}`) && Path(`/login`) && QueryRegexp(`local`, `^1$$`)"
+        - "traefik.http.routers.mattermost-local.entrypoints=web,websecure"
+        - "traefik.http.routers.mattermost-local.priority=2000"
+        - "traefik.http.routers.mattermost-local.service=mattermost"
+        - "traefik.http.routers.mattermost-sso.middlewares=mattermost-sso"
+        - "traefik.http.middlewares.mattermost-sso.redirectregex.regex=^https://([^/]+)/login"
+        - "traefik.http.middlewares.mattermost-sso.redirectregex.replacement=https://$${1}/oauth/gitlab/login"
+        - "traefik.http.services.mattermost.loadbalancer.server.port=8065"
 
   # ---------------------------------------------------------------------
   # Diun -- registry update notifier, the replacement for Watchtower.

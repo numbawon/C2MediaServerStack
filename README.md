@@ -39,6 +39,7 @@ and actually understand what they're running, not just copy-paste it.
 | **Prometheus, Alertmanager, alert-relay, ntfy** | The alert path. Prometheus evaluates rules, Alertmanager routes them, `alert-relay` formats them, ntfy pushes them to a phone. |
 | **Recyclarr** | Syncs TRaSH Guides quality profiles and custom formats into Sonarr/Radarr. No web UI and no API: a cron'd one-shot, so there is no hostname and no Authentik application. |
 | **Cleanuparr** | Removes stalled, slow and known-malware downloads from the *arr queues and re-searches, and deletes imported downloads at ratio 4 or after 60 days of seeding. Admin tier, because it deletes things. |
+| **Mattermost** | Family chat and the place AI bots live (Hermes and others post through bot tokens over the private `chat` network). Public at `chat.<domain>`, Household tier, logs in through Authentik via Team Edition's GitLab OAuth slot (`scripts/authentik-mattermost-app.sh`), deliberately not forward-auth gated because the apps cannot follow it. Own Postgres, included in the database dumps. |
 | **Audiobookshelf** | Audiobooks. Household tier, native OIDC, deliberately not forward-auth gated. Podcasts moved to PinePods, which is built for them. |
 | **Immich** | Photos and video. Household tier, native OIDC, deliberately not forward-auth gated. Runs its own Postgres and Redis. |
 | **Sonarr, Radarr, Lidarr, LazyLibrarian, Mylar3** | Library management for TV, movies, music, ebooks and comics -- find, grab, rename, organize. |
@@ -128,7 +129,7 @@ never needs membership in the narrower groups.
 | Monitoring | `Admin`, `Metrics` | Grafana, Prometheus, Tautulli, Scrutiny |
 | Household | none (domain-level) | Seerr, Navidrome, Feishin, Homer, files, browse, Zork |
 | Family requests | `Admin`, `Contributor`, `Family` | Ombi (music requests) |
-| Not forward-auth gated | see below | Plex, Audiobookshelf, Immich, PinePods, Open WebUI, Cleanuparr, ntfy |
+| Not forward-auth gated | see below | Plex, Audiobookshelf, Immich, Mattermost, PinePods, Open WebUI, Cleanuparr, ntfy |
 
 *Cleanuparr is bound to `Admin` like the rest of that row, but reaches it
 through its own OIDC login rather than the forward-auth gate. The group

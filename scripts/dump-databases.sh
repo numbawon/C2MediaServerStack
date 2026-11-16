@@ -44,6 +44,7 @@ DATABASES=(
   "authentik:mediastack_postgres."
   "pinepods:mediastack_pinepods-postgres."
   "immich:mediastack_immich-postgres."
+  "mattermost:mediastack_mattermost-postgres."
   "audiomuse:audiomuse-postgres"
 )
 
