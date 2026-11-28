@@ -635,7 +635,7 @@ services:
   # ---------------------------------------------------------------------
   authentik-server:
     logging: *logging
-    image: ghcr.io/goauthentik/server:2026.8
+    image: ghcr.io/goauthentik/server:2026.8.7
     # Drops all capabilities. Any cap_add here is what the image needs to
     # step down from root to its own user at startup, nothing more.
     cap_drop: [ALL]
@@ -677,7 +677,7 @@ services:
 
   authentik-worker:
     logging: *logging
-    image: ghcr.io/goauthentik/server:2026.8
+    image: ghcr.io/goauthentik/server:2026.8.7
     # Drops all capabilities. Any cap_add here is what the image needs to
     # step down from root to its own user at startup, nothing more.
     cap_drop: [ALL]
