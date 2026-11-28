@@ -410,7 +410,7 @@ services:
     # Pinned to v3.7 deliberately -- see the go/no-go process for pinned
     # services in the README. Diun notifies when v3.8 ships; the bump is
     # a decision, not an automatic update.
-    image: traefik:v3.7
+    image: traefik:v3.7.20
     # Keeps exactly one capability: it binds :80 and :443 on the host, and
     # a port below 1024 needs NET_BIND_SERVICE. Everything else goes. If
     # this is ever wrong the whole site 000s, so verify benign traffic
