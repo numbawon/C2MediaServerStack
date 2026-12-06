@@ -38,7 +38,8 @@ if [ -n "$unpinned" ]; then
   fail=1
 fi
 
-if docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null | grep -q '^active$'; then
+swarm_state=$(docker info --format '{{.Swarm.LocalNodeState}}' 2>/dev/null)
+if [ "$swarm_state" = active ]; then
   core=$(docker node ls -q --filter node.label=role=core 2>/dev/null | wc -l)
   if [ "$core" -lt 1 ]; then
     echo "FAIL: no node is labelled role=core, pinned services would stay Pending." >&2

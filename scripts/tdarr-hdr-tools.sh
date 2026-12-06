@@ -34,7 +34,9 @@ trap 'rm -rf -- "$tmp"' EXIT
 
 for row in "${TOOLS[@]}"; do
   read -r name ver sha <<<"$row"
-  if [ -x "$DEST/$name" ] && "$DEST/$name" --version 2>/dev/null | grep -qx "$name $ver"; then
+  have=""
+  [ -x "$DEST/$name" ] && have=$("$DEST/$name" --version 2>/dev/null)
+  if grep -qx "$name $ver" <<<"$have"; then
     echo "$name $ver already installed"
     continue
   fi

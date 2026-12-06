@@ -30,8 +30,9 @@ trc=$(probe -select_streams v:0 -show_entries stream=color_transfer -of default=
 # visible per frame, so the first frame is probed (not the whole file).
 dv_profile=$(probe -select_streams v:0 -show_entries stream_side_data=dv_profile -of default=nw=1:nk=1 "$src" | head -1)
 has_hp=0
-probe -select_streams v:0 -read_intervals '%+#1' -show_frames -show_entries frame_side_data=side_data_type \
-  -of default=nw=1:nk=1 "$src" | grep -q 'SMPTE2094-40' && has_hp=1
+hp_probe=$(probe -select_streams v:0 -read_intervals '%+#1' -show_frames -show_entries frame_side_data=side_data_type \
+  -of default=nw=1:nk=1 "$src")
+grep -q 'SMPTE2094-40' <<<"$hp_probe" && has_hp=1
 [ -n "$dv_profile" ] || [ "$has_hp" = 1 ] || { echo "no Dolby Vision or HDR10+ in source"; exit 3; }
 
 work=$(mktemp -d "$(dirname "$out")/.dynhdr.XXXXXX")

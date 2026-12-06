@@ -48,7 +48,9 @@ random_password() { head -c 32 /dev/urandom | base64 | tr -d '/+=' | head -c 32;
 # a saved password there is no way to sign in at all.
 add_user() {
   local user="$1" perm="$2" pw
-  if docker exec "$C" ntfy user list 2>/dev/null | grep -q "^user ${user} "; then
+  local users
+  users=$(docker exec "$C" ntfy user list 2>/dev/null)
+  if grep -q "^user ${user} " <<<"$users"; then
     echo "user '${user}' already exists, leaving its password alone"
   else
     pw=$(random_password)

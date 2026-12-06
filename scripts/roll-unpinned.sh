@@ -85,7 +85,7 @@ for svc in $(docker service ls --format '{{.Name}}'); do
     echo "SKIP (pull failed): $svc  ($image)"
     continue
   fi
-  if echo "$pull_out" | grep -q "Downloaded newer image"; then
+  if grep -q "Downloaded newer image" <<<"$pull_out"; then
     if $DRY_RUN; then
       echo "WOULD UPDATE: $svc  ($image)"
       would_update=$((would_update + 1))
@@ -112,7 +112,7 @@ for f in "${COMPOSE_FILES[@]}"; do
       echo "SKIP (pull failed): $svc  ($image)  [$file]"
       continue
     fi
-    if echo "$pull_out" | grep -q "Downloaded newer image"; then
+    if grep -q "Downloaded newer image" <<<"$pull_out"; then
       if $DRY_RUN; then
         echo "WOULD UPDATE: $svc  ($image)  [$file]"
         would_update=$((would_update + 1))
