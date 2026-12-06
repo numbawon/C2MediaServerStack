@@ -2809,6 +2809,7 @@ repo, not just in Tdarr's database:
 |---|---|
 | `tdarr/flows/shrink-decide.js` | Decision step: thresholds, encoder settings, audio handling |
 | `tdarr/flows/shrink-restore.js` | Calls the restore script after the encode |
+| `tdarr/flows/shrink-frames.js` | Fails the flow if the new file has fewer video frames than the original; the duration check alone misses a cut video track because audio keeps the container length |
 | `tdarr/flows/restore-dynamic-hdr.sh` | Re-injects Dolby Vision and HDR10+ (mounted at `/opt/shrink`) |
 | `scripts/tdarr-shrink-flow.py` | Writes the flow and libraries into Tdarr through its API |
 | `scripts/tdarr-hdr-tools.sh` | Installs pinned static `dovi_tool` / `hdr10plus_tool` into `.appdata/tdarr/bin` |

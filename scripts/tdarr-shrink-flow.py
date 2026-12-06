@@ -7,8 +7,8 @@
     scripts/tdarr-shrink-flow.py --pause movies,tv    # stop processing, keep the library
     scripts/tdarr-shrink-flow.py --remove test
 
-The decision and restore logic live in tdarr/flows/*.js and are pasted
-into the flow's two Custom JS Function nodes, so the repo is the source of
+The decision, restore and frame-count logic live in tdarr/flows/*.js and are
+pasted into the flow's three Custom JS Function nodes, so the repo is the source of
 truth: edit those files and re-run this. Editing the flow in the Tdarr UI
 works too, but the next run of this script overwrites it.
 
@@ -20,6 +20,9 @@ Flow, top to bottom:
     Execute                  NVENC encode into Tdarr's cache
     shrink-restore.js        re-inject Dolby Vision / HDR10+ (fails the flow
                              rather than trade a DV original for HDR10-only)
+    shrink-frames.js         same video frame count as the original, else fail
+                             (Compare Duration reads the longest stream, so a
+                             cut video track hides behind full-length audio)
     Compare Duration         within 99.5-100.5% or fail
     Compare Size             5-85% of the original, else leave alone
                              (under 5% means something broke: fail)
@@ -92,17 +95,19 @@ def edge(src, handle, dst):
 def build_flow():
     decide = (FLOWS / "shrink-decide.js").read_text()
     restore = (FLOWS / "shrink-restore.js").read_text()
+    frames = (FLOWS / "shrink-frames.js").read_text()
     plugins = [
         node("input", "inputFile", "Input File", 0),
         node("start", "ffmpegCommandStart", "Begin Command", 120),
         node("decide", "customFunction", "Decide: oversized for its resolution?", 240, {"code": decide}),
         node("exec", "ffmpegCommandExecute", "Execute (NVENC)", 360),
         node("restore", "customFunction", "Restore Dolby Vision / HDR10+", 480, {"code": restore}),
-        node("dur", "compareFileDurationRatio", "Duration unchanged?", 600,
+        node("frames", "customFunction", "Video frames intact?", 600, {"code": frames}),
+        node("dur", "compareFileDurationRatio", "Duration unchanged?", 720,
              {"greaterThan": "99.5", "lessThan": "100.5"}),
-        node("size", "compareFileSizeRatio", "Worth replacing? (5-85% of original)", 720,
+        node("size", "compareFileSizeRatio", "Worth replacing? (5-85% of original)", 840,
              {"greaterThan": "5", "lessThan": "85"}),
-        node("replace", "replaceOriginalFile", "Replace Original File", 840),
+        node("replace", "replaceOriginalFile", "Replace Original File", 960),
         node("fail", "failFlow", "Fail Flow", 720, x=400),
     ]
     edges = [
@@ -110,8 +115,10 @@ def build_flow():
         edge("start", 1, "decide"),
         edge("decide", 1, "exec"),          # 2 = leave alone: no edge, flow ends
         edge("exec", 1, "restore"),
-        edge("restore", 1, "dur"),
+        edge("restore", 1, "frames"),
         edge("restore", 2, "fail"),
+        edge("frames", 1, "dur"),
+        edge("frames", 2, "fail"),
         edge("dur", 1, "size"),
         edge("dur", 2, "fail"),
         edge("dur", 3, "fail"),
