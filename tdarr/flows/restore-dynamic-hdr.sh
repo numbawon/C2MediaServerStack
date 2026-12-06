@@ -58,7 +58,14 @@ for p in "${pids[@]}"; do wait "$p"; done
 have_dv=0 have_hp=0
 [ -s "$work/rpu.bin" ] && have_dv=1
 [ -s "$work/hp.json" ] && have_hp=1
-[ "$have_dv" = 1 ] || [ "$have_hp" = 1 ] || fail "extractors produced nothing"
+if [ "$have_dv" = 0 ] && [ "$have_hp" = 0 ]; then
+  # Some HDR10+ streams (seen on Good Omens S01) are flagged by ffprobe but
+  # hdr10plus_tool cannot parse them, so the extract is empty. With no
+  # Dolby Vision in the source nothing premium is being thrown away: the
+  # encode keeps static HDR10, so use it rather than failing the flow.
+  [ -z "$dv_profile" ] && { echo "HDR10+ flagged but unparseable, keeping static HDR10 encode"; exit 3; }
+  fail "extractors produced nothing"
+fi
 
 # Injection pairs metadata with frames by position, so counts must match.
 enc_frames=$(probe -select_streams v:0 -count_packets -show_entries stream=nb_read_packets -of csv=p=0 "$enc" | tr -d ',\r')
