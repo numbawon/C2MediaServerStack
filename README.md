@@ -1,35 +1,49 @@
 # C2MediaServerStack
 
-A self-hosted media server stack for a single-node Docker Swarm host,
-built around four ideas: **nothing is reachable except through one
-gate** (Traefik + a Cloudflare Tunnel, zero open inbound ports),
-**one login covers everything** (Authentik SSO, with three different
-integration patterns depending on what each app actually supports),
-**nothing touches the real Docker socket except one narrowly-scoped
-proxy**, and **nothing here should assume it's your system**. That last
-one is deliberate, not incidental: no real domain, credentials, or
-tunnel IDs live in git history or tracked files (only `.example`
-templates with placeholders do -- see "Setup order"); anywhere apps talk
-to each other by hostname, that name reflects what the app actually is
-rather than a routing implementation detail (`sonarr`, not
-`vpn-client:8989`, even where the two happen to share a network
-namespace -- see "VPN-routed download & indexer traffic"); and the one
-piece of this repo that turned into genuinely general-purpose software
-([Organizarr](https://github.com/numbawon/organizarr)) got split into
-its own project, configured entirely through environment variables
-instead of being wired to this stack's specific topology. It requests
-media (Seerr), manages libraries (the `*arr` family + Prowlarr),
-streams it back out (Plex, Navidrome), downloads things through a VPN,
-and watches its own health (Prometheus/Grafana/Loki). This README
-explains the whole thing well enough for someone else to stand it up
-and actually understand what they're running, not just copy-paste it.
+A self-hosted home server on Docker Swarm that started as a media server and
+grew into most of what a household uses. It runs on one machine, and can spread
+some work across extra worker nodes.
+
+It handles:
+
+- **Media:** requesting (Seerr, Ombi), managing (the `*arr` apps and Prowlarr),
+  downloading through a VPN, shrinking oversized video (Tdarr), and playing it
+  back: movies and TV, music, audiobooks, podcasts, ebooks, comics and photos.
+- **Household:** family chat, a password vault, a planner, file access, home
+  automation and network-wide ad blocking.
+- **Local AI:** language models and image generation on its own GPU.
+- **Looking after itself:** metrics, logs, phone alerts, intrusion and malware
+  scanning, and tested local and off-site backups.
+
+Four ideas hold it together:
+
+1. **One front door.** Every web app is reached through Traefik, normally by way
+   of a Cloudflare Tunnel, so no inbound port is needed for them. The
+   exceptions are deliberate: a router port forward so Plex can stream directly
+   (see "TLS certificates"), and game server ports.
+2. **One login for almost everything.** Authentik provides single sign-on, using
+   whichever of three methods each app supports. A few apps, Plex among them,
+   keep their own login on purpose.
+3. **The Docker socket stays locked away.** Only a narrowly scoped proxy touches
+   it, plus cAdvisor, read-only, for container metrics.
+4. **No secrets in git.** Your domain, passwords and tunnel IDs live in
+   git-ignored files; the repo carries templates. The folder can be named and
+   placed anywhere. Some LAN addresses and node names for the optional extra
+   machines are still written into a few files, so edit those if you use them.
+
+The one part that became general-purpose software,
+[Organizarr](https://github.com/numbawon/organizarr), lives in its own project.
+
+This README explains the whole thing well enough for someone else to stand it up
+and understand what they are running, not just copy and paste it. For how to run
+each management script, see [scripts/README.md](scripts/README.md).
 
 ## What's in the stack
 
 | Service | Role |
 |---|---|
 | **Traefik** | Reverse proxy. The only thing with an entrypoint; routes every hostname to the right backend. |
-| **Cloudflare Tunnel** (`cloudflared`) | Outbound-only connection to Cloudflare's edge -- no port forwarding, no public IP exposure, ever. |
+| **Cloudflare Tunnel** (`cloudflared`) | Outbound-only connection to Cloudflare's edge, so web apps need no port forwarding. |
 | **Authentik** | SSO. Gates almost everything behind a login before Traefik will even proxy the request. |
 | **Postgres, Redis** | Authentik's database and session/cache store. |
 | **Portainer** | Docker management UI, itself gated by Authentik (both the outer forward-auth gate *and* its own real OIDC login -- see below). |
@@ -40,6 +54,8 @@ and actually understand what they're running, not just copy-paste it.
 | **Recyclarr** | Syncs TRaSH Guides quality profiles and custom formats into Sonarr/Radarr. No web UI and no API: a cron'd one-shot, so there is no hostname and no Authentik application. |
 | **Cleanuparr** | Removes stalled, slow and known-malware downloads from the *arr queues and re-searches, and deletes imported downloads at ratio 4 or after 60 days of seeding. Admin tier, because it deletes things. |
 | **Mattermost** | Family chat and the place AI bots live (Hermes and others post through bot tokens over the private `chat` network). Public at `chat.<domain>`, Household tier, logs in through Authentik via Team Edition's GitLab OAuth slot (`scripts/authentik-mattermost-app.sh`), deliberately not forward-auth gated because the apps cannot follow it. Own Postgres, included in the database dumps. |
+| **Vaultwarden** | Password vault, compatible with the Bitwarden apps. Household tier, signs in through Authentik, and each person's master password still unlocks their own vault. The web vault is forward-auth gated; the sync API is not, so the apps can reach it. The admin page has its own hostname, `vault-admin.<domain>`, Admin tier. |
+| **Yuvomi** | Household planner (`planner.<domain>`), including chores and budget. Household tier: forward-auth gated, with its own OIDC login. Its database is encrypted at rest, and losing the `yuvomi_db_encryption_key` secret makes it unreadable. |
 | **Audiobookshelf** | Audiobooks. Household tier, native OIDC, deliberately not forward-auth gated. Podcasts moved to PinePods, which is built for them. |
 | **Immich** | Photos and video. Household tier, native OIDC, deliberately not forward-auth gated. Runs its own Postgres and Redis. |
 | **Sonarr, Radarr, Lidarr, LazyLibrarian, Mylar3** | Library management for TV, movies, music, ebooks and comics -- find, grab, rename, organize. |
@@ -82,12 +98,13 @@ for disaster-recovery reasons explained further down: a web terminal
 
 ## Architecture
 
-**Ingress.** The only way in from the internet is the Cloudflare Tunnel.
-It's an outbound-only connection from `cloudflared` to Cloudflare's edge
--- there's nothing listening on your router, nothing to port-forward,
-and no public IP exposure at all. Cloudflare terminates TLS and forwards
-matching hostnames to `cloudflared`, which hands everything to Traefik
-on port 80. Traefik does all the actual host-based routing from there.
+**Ingress.** Web apps come in through the Cloudflare Tunnel, an
+outbound-only connection from `cloudflared` to Cloudflare's edge, so none of
+them needs a port forwarded. Cloudflare terminates TLS and forwards matching
+hostnames to `cloudflared`, which hands everything to Traefik on port 80.
+Traefik does all the actual host-based routing from there. The router does
+forward a few ports on purpose: one to Traefik so Plex can stream without the
+tunnel (see "TLS certificates"), and game server ports.
 
 **Networks.** Two Docker overlay networks separate "things Traefik needs
 to reach" from "things that should never be directly reachable by
