@@ -170,17 +170,6 @@ The groups must already exist. You still need to add the Traefik router with the
 ID and secret into `.env`. Run `./scripts/deploy.sh stack` afterwards. Add
 `-DryRun` to preview. Every user needs an email address.
 
-### authentik-branding.py
-**Changes things** with `--apply`. Gives the login page a neon cyberpunk look
-with your own name on it. Set `BRAND_NAME` and `BRAND_SITE` in `.env`, or it
-uses your domain.
-
-```bash
-./scripts/authentik-branding.py --out /tmp/brand   # just make the files
-./scripts/authentik-branding.py --apply            # put it on the login page
-./scripts/authentik-branding.py --revert           # back to how it was
-```
-
 ### sync-private-browsers.py
 **Changes things** with `--apply`. Gives everyone in the Authentik `Browser`
 group a private VPN browser. Needs `BROWSER_NODE_SSH` in `.env`.
