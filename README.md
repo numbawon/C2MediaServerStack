@@ -2856,7 +2856,8 @@ MKV. `.m4v` is written with `-f mp4`: from that extension ffmpeg picks its
 `ipod` muxer, which rejects HEVC and fails the job.
 
 The result replaces the original only if its duration is within 0.5% and
-its size is 5 to 85% of the original. Replacement renames over the path,
+its size is 5 to 85% of the original. Over 85% is not a failure: not enough
+was saved, so the flow ends and the original stays. Replacement renames over the path,
 so a hardlink elsewhere keeps the old copy. New files are held an hour
 after they appear so the *arrs and Bazarr are done with them.
 

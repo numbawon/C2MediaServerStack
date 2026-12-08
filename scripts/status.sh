@@ -89,19 +89,25 @@ if [ -n "$ran" ] && [ "$(age_hours "$ran")" -gt 216 ]; then
 fi
 
 section "Firing alerts"
-if prom=$(docker ps -qf name=mediastack_prometheus. | head -1) && [ -n "$prom" ] &&
-   alerts=$(docker exec "$prom" wget -qO- http://127.0.0.1:9090/api/v1/alerts 2>/dev/null); then
-  while read -r line; do
-    [ -n "$line" ] && bad "$line"
+# Asked of Alertmanager, not Prometheus: only Alertmanager knows which alerts
+# you have silenced. Info-level ones are listed but not counted as problems.
+if am=$(docker ps -qf name=mediastack_alertmanager. | head -1) && [ -n "$am" ] &&
+   alerts=$(docker exec "$am" amtool alert query -o json --alertmanager.url=http://127.0.0.1:9093 2>/dev/null); then
+  while read -r severity line; do
+    case "$severity" in
+      "") ;;
+      info) printf '  note     %s\n' "$line" ;;
+      *) bad "$line" ;;
+    esac
   done < <(python3 -c '
 import collections, json, sys
-c = collections.Counter(a["labels"].get("alertname", "?") for a in json.load(sys.stdin)["data"]["alerts"]
-                        if a["state"] == "firing" and a["labels"].get("alertname") != "Watchdog")
-for name, n in sorted(c.items()):
-    print(f"{name} x{n}")' <<<"$alerts")
+c = collections.Counter((a["labels"].get("severity", "?"), a["labels"].get("alertname", "?"))
+                        for a in json.load(sys.stdin) if a["labels"].get("alertname") != "Watchdog")
+for (severity, name), n in sorted(c.items()):
+    print(f"{severity} {name} x{n}")' <<<"$alerts")
   ok "none"
 else
-  bad "could not ask Prometheus"
+  bad "could not ask Alertmanager"
 fi
 
 echo

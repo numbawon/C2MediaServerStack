@@ -24,8 +24,11 @@ Flow, top to bottom:
                              (Compare Duration reads the longest stream, so a
                              cut video track hides behind full-length audio)
     Compare Duration         within 99.5-100.5% or fail
-    Compare Size             5-85% of the original, else leave alone
-                             (under 5% means something broke: fail)
+    Compare Size             over 85% of the original: not enough saved, go
+                             back to the original file and end. (Just stopping
+                             here would leave the encode as the working file,
+                             which Tdarr records as an error.)
+    Compare Size             under 5% means something broke: fail
     Replace Original File
 
 Tdarr's API is only on the `edge` overlay, so calls go through a
@@ -105,9 +108,14 @@ def build_flow():
         node("frames", "customFunction", "Video frames intact?", 600, {"code": frames}),
         node("dur", "compareFileDurationRatio", "Duration unchanged?", 720,
              {"greaterThan": "99.5", "lessThan": "100.5"}),
-        node("size", "compareFileSizeRatio", "Worth replacing? (5-85% of original)", 840,
+        # Two nodes because this plugin has one "out of range" output for
+        # both directions, and they need opposite endings.
+        node("worth", "compareFileSizeRatio", "Saves enough? (85% of original or less)", 840,
+             {"greaterThan": "0", "lessThan": "85"}),
+        node("size", "compareFileSizeRatio", "Plausible? (at least 5% of original)", 960,
              {"greaterThan": "5", "lessThan": "85"}),
-        node("replace", "replaceOriginalFile", "Replace Original File", 960),
+        node("replace", "replaceOriginalFile", "Replace Original File", 1080),
+        node("keep", "setWorkingFile", "Keep the original", 960, {"source": "originalFile"}, x=400),
         node("fail", "failFlow", "Fail Flow", 720, x=400),
     ]
     edges = [
@@ -119,11 +127,13 @@ def build_flow():
         edge("restore", 2, "fail"),
         edge("frames", 1, "dur"),
         edge("frames", 2, "fail"),
-        edge("dur", 1, "size"),
+        edge("dur", 1, "worth"),
         edge("dur", 2, "fail"),
         edge("dur", 3, "fail"),
+        edge("worth", 1, "size"),
+        edge("worth", 2, "keep"),           # not enough saved
         edge("size", 1, "replace"),
-        edge("size", 2, "fail"),            # 3 = not enough saved: no edge, original kept
+        edge("size", 2, "fail"),
     ]
     return {
         "_id": FLOW_ID,

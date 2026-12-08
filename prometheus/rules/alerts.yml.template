@@ -893,10 +893,16 @@ groups:
             pre-update btrfs snapshot is in /.snapshots.
 
       - alert: NodeRebootOverdue
-        # The update books a reboot for 03:30 the same night. Still
-        # pending a day later means the reboot never happened.
-        expr: mediastack_node_update_reboot_pending == 1
-        for: 24h
+        # The update books a reboot for 03:30 the same night. Nothing on the
+        # node clears the pending flag after that reboot, so the flag alone
+        # says nothing: it also takes a node that has not booted since the
+        # update ran. The day's grace is in the expression rather than in
+        # `for`, which restarts whenever a scrape is missed.
+        expr: >-
+          mediastack_node_update_reboot_pending == 1
+          and node_boot_time_seconds < mediastack_node_update_last_run_timestamp_seconds
+          and time() - mediastack_node_update_last_run_timestamp_seconds > 86400
+        for: 15m
         labels:
           severity: warning
         annotations:
