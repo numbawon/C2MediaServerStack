@@ -56,3 +56,6 @@ traefik/dynamic/managed.yml
 
 # Rendered per-user browser config: usernames and the VPN proxy password
 .generated/
+
+# Copies scripts/restore.sh saves before overwriting anything.
+.pre-restore/

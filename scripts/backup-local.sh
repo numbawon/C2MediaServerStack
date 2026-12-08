@@ -31,6 +31,7 @@ mkdir -p "$OUT"
 VOLUMES=(
   authentik_data postgres_data prometheus_data pinepods_db_data
   immich_db_data traefik_acme
+  mattermost_db_data mediastack_traefik_manager_data
   # loki_data is deliberately NOT here. It holds nothing but logs:
   # chunks, their index, and a write-ahead log. loki-config.yaml lives
   # in this repo, so a restored Loki rebuilds itself and simply starts

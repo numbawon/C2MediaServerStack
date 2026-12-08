@@ -19,7 +19,7 @@
 # Usage: ./scripts/check-shared-secrets.sh
 set -uo pipefail
 
-LOCAL_HOST=$(hostname)
+LOCAL_HOST=$(uname -n)
 
 # label : container holding the file-backed copy : path inside it
 #       : Swarm service holding the Swarm-secret copy : path inside it

@@ -690,6 +690,8 @@ as every other hostname.
 
 ## Setup order
 
+Per-script usage is in [scripts/README.md](scripts/README.md).
+
 ```bash
 cp .env.example .env
 $EDITOR .env                       # fill in real values, including your domain
@@ -3066,7 +3068,7 @@ been seen reporting `0/0` while the container was still `Up`.
   ```
 
 Both run on a schedule via the unit files in `systemd/` (local nightly
-at 02:00, off-site at 03:30):
+at 02:00, off-site at 04:30):
 
 ```bash
 sudo cp systemd/mediastack-backup-local.{service,timer} \
@@ -3088,7 +3090,7 @@ trimming. All twelve:
 |---|---|---|
 | `mediastack-backup-local` | daily 02:00 | Tars config into `<backup-root>/local/`, keeps 14 days |
 | `mediastack-backup-offsite` | daily 04:30 | restic to B2, encrypted, plus the database dumps |
-| `mediastack-verify-backups` | Sun 05:00 | Integrity, file restore, database restore. Deliberately after the off-site run so it verifies the newest snapshot |
+| `mediastack-verify-backups` | Sun 07:00 | Integrity, file restore, database restore. Deliberately after the off-site run so it verifies the newest snapshot |
 | `mediastack-media-watchdog` | every 6h | Compares the media trees against the apps that index them |
 | `mediastack-ai-digest` | daily 07:45 | Summarises findings and firing alerts to ntfy |
 | `mediastack-vpn-watchdog` | every 2 min | Restarts qBittorrent when the tunnel's exit IP changes |
@@ -4497,6 +4499,9 @@ the exchange, so those rotate in Authentik alone with nothing to keep in
 step.
 
 ## Troubleshooting scripts
+
+How to run every script, scheduled or not, is in
+[scripts/README.md](scripts/README.md).
 
 None of these run on a schedule. They exist because something already
 went wrong once, took an evening to work out, and turned out to have a

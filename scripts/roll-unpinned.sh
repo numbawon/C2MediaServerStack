@@ -11,6 +11,10 @@
 #   ./scripts/roll-unpinned.sh              # pull + redeploy anything outdated
 #   ./scripts/roll-unpinned.sh -WhatIf       # report only, change nothing
 #   ./scripts/roll-unpinned.sh -DryRun       # same as -WhatIf
+#
+# "Outdated" means what is RUNNING differs from what the tag now points at,
+# not "this pull downloaded something". A dry run downloads the images, so
+# the real run that follows it downloads nothing and must still see them.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -51,6 +55,7 @@ SWARM_EXCLUDE=(
   mediastack_immich-redis
   mediastack_pinepods-postgres
   mediastack_pinepods-valkey
+  mediastack_mattermost-postgres
   mediastack_pinepods
 )
 STANDALONE_EXCLUDE=(
@@ -74,25 +79,36 @@ is_excluded() {
 
 updated=0
 would_update=0
+failed=0
 
 echo "== Swarm services =="
 for svc in $(docker service ls --format '{{.Name}}'); do
   if is_excluded "$svc" "${SWARM_EXCLUDE[@]}"; then
     continue
   fi
-  image=$(docker service inspect "$svc" --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' | sed 's/@sha256.*//')
-  if ! pull_out=$(docker pull "$image" 2>&1 | tail -1); then
+  # Swarm records the digest it deployed: repo:tag@sha256:...
+  spec=$(docker service inspect "$svc" --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}')
+  image=${spec%@*}
+  if ! docker pull --quiet "$image" >/dev/null 2>&1; then
     echo "SKIP (pull failed): $svc  ($image)"
     continue
   fi
-  if grep -q "Downloaded newer image" <<<"$pull_out"; then
-    if $DRY_RUN; then
-      echo "WOULD UPDATE: $svc  ($image)"
-      would_update=$((would_update + 1))
-    else
-      echo "UPDATING: $svc  ($image)"
-      docker service update --image "$image" --with-registry-auth "$svc" >/dev/null
+  if [ "$spec" = "$image" ]; then
+    echo "SKIP (no deployed digest to compare): $svc  ($image)"
+    continue
+  fi
+  digests=$(docker image inspect "$image" --format '{{join .RepoDigests " "}}')
+  [[ "$digests" == *"${spec#*@}"* ]] && continue
+  if $DRY_RUN; then
+    echo "WOULD UPDATE: $svc  ($image)"
+    would_update=$((would_update + 1))
+  else
+    echo "UPDATING: $svc  ($image)"
+    if docker service update --image "$image" --with-registry-auth "$svc" >/dev/null; then
       updated=$((updated + 1))
+    else
+      echo "FAILED: $svc" >&2
+      failed=$((failed + 1))
     fi
   fi
 done
@@ -108,19 +124,32 @@ for f in "${COMPOSE_FILES[@]}"; do
     container_id=$(docker compose -f "$file" ps -q "$svc" 2>/dev/null || true)
     [ -z "$container_id" ] && continue  # not running, skip
     image=$(docker inspect "$container_id" --format '{{.Config.Image}}')
-    if ! pull_out=$(docker pull "$image" 2>&1 | tail -1); then
+    if ! docker pull --quiet "$image" >/dev/null 2>&1; then
       echo "SKIP (pull failed): $svc  ($image)  [$file]"
       continue
     fi
-    if grep -q "Downloaded newer image" <<<"$pull_out"; then
-      if $DRY_RUN; then
-        echo "WOULD UPDATE: $svc  ($image)  [$file]"
-        would_update=$((would_update + 1))
-      else
-        echo "UPDATING: $svc  ($image)  [$file]"
-        docker compose -f "$file" up -d "$svc" >/dev/null
-        updated=$((updated + 1))
-      fi
+    running=$(docker inspect "$container_id" --format '{{.Image}}')
+    latest=$(docker image inspect "$image" --format '{{.Id}}')
+    [ "$running" = "$latest" ] && continue
+    if $DRY_RUN; then
+      echo "WOULD UPDATE: $svc  ($image)  [$file]"
+      would_update=$((would_update + 1))
+      continue
+    fi
+    echo "UPDATING: $svc  ($image)  [$file]"
+    # The download stack goes through deploy.sh: qbittorrent lives inside
+    # vpn-client's network, and the private browsers' proxy has to be told
+    # when vpn-client is replaced.
+    if [ "$f" = download ]; then
+      ./scripts/deploy.sh download >/dev/null && ok=true || ok=false
+    else
+      docker compose -f "$file" up -d "$svc" >/dev/null && ok=true || ok=false
+    fi
+    if $ok; then
+      updated=$((updated + 1))
+    else
+      echo "FAILED: $svc  [$file]" >&2
+      failed=$((failed + 1))
     fi
   done
 done
@@ -129,5 +158,6 @@ echo "=================================="
 if $DRY_RUN; then
   echo "Would update: $would_update (nothing changed, -WhatIf/-DryRun)"
 else
-  echo "Updated: $updated"
+  echo "Updated: $updated  Failed: $failed"
 fi
+[ "$failed" -eq 0 ]

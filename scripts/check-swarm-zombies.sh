@@ -18,7 +18,7 @@
 # Usage: ./scripts/check-swarm-zombies.sh
 set -uo pipefail
 
-LOCAL_HOST=$(hostname)
+LOCAL_HOST=$(uname -n)
 NODES=$(docker node ls --format '{{.Hostname}}')
 
 found=0
