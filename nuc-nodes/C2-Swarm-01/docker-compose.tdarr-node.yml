@@ -58,12 +58,12 @@ services:
   tdarr-node:
     logging: *logging
     # Pinned to match the server's current version (docker-compose.tdarr.yml
-    # on the manager node, still on :latest there as of this writing -- 2.88.01).
+    # on the manager node, still on :latest there; last matched at 3.11.00).
     # Tdarr refuses to connect on any version mismatch at all, confirmed:
     # 2.90.01 against a 2.88.01 server exits immediately with "Node version
     # ... does not match Server version ...". Bump this by hand alongside
     # the server, never let this one float ahead on its own via :latest.
-    image: ghcr.io/haveagitgat/tdarr_node:2.88.01
+    image: ghcr.io/haveagitgat/tdarr_node:3.11.00
     container_name: tdarr-node
     environment:
       - TZ=America/Los_Angeles
