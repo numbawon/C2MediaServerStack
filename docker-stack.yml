@@ -2338,6 +2338,8 @@ services:
     volumes:
       - ${COMMON_CONFIG}/lazylibrarian:/config
       - ${COMMON_MEDIA}/EBooks:/books
+      # Without an audiobook folder set, LazyLibrarian saves them under /config.
+      - ${COMMON_MEDIA}/Audiobooks:/audiobooks
       - ${COMMON_DOWNLOADS}:/downloads
     networks:
       - edge
