@@ -53,6 +53,10 @@ services:
       # Same reasoning as the primary: this LAN has no IPv6, and the
       # use-application-dns.net NXDOMAIN answer keeps Firefox from
       # bypassing Pi-hole via DNS-over-HTTPS.
+      # The name Traefik serves the web UI under. Newer FTL answers 403 to
+      # any other Host header. Put PIHOLE2_HOSTNAME=pihole2.<your domain> in a
+      # .env file beside this one.
+      - FTLCONF_webserver_domain=${PIHOLE2_HOSTNAME:-pi.hole}
       - FTLCONF_misc_dnsmasq_lines=filter-AAAA;server=/use-application-dns.net/
     volumes:
       # Local to this node, not shared with the primary -- an independent

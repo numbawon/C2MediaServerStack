@@ -71,6 +71,9 @@ services:
       # FTL served it with a self-signed cert nothing trusted, and Traefik
       # terminates TLS for this hostname now.
       - FTLCONF_webserver_port=8053o,[::]:8053o
+      # The name Traefik serves the web UI under. Newer FTL answers 403 to
+      # any other Host header.
+      - FTLCONF_webserver_domain=pihole.${COMMON_DOMAIN}
       # Suppresses AAAA at the resolver. Added when the router was
       # SERVFAILing every AAAA query and musl-based containers were
       # failing the whole lookup as a result. The router has since been
