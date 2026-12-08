@@ -96,7 +96,11 @@ require_space() {
     exit 1
   fi
   [ "$(df --output=fstype "$DOCKER_DIR" | tail -1)" = btrfs ] || return 0
-  unallocated=$(btrfs filesystem usage -b "$DOCKER_DIR" 2>/dev/null | awk '/Device unallocated/ {print $NF}')
+  # Docker's folder is root-only and btrfs has to open the path it is given, so
+  # ask about the nearest parent this user can read: same filesystem.
+  local dir="$DOCKER_DIR"
+  while [ ! -r "$dir" ] || [ ! -x "$dir" ]; do dir=$(dirname "$dir"); done
+  unallocated=$(btrfs filesystem usage -b "$dir" 2>/dev/null | awk '/Device unallocated/ {print $NF}') || unallocated=""
   if [ -n "$unallocated" ] && [ "$unallocated" -lt 2000000000 ]; then
     echo "STOPPING: btrfs has under 2 GB unallocated. Run: sudo btrfs balance start -dusage=50 /" >&2
     exit 1
