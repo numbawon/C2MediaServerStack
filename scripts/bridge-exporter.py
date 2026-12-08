@@ -46,6 +46,8 @@ import subprocess
 import sys
 import time
 
+import envfile
+
 TEXTFILE_VOLUME = "node_exporter_textfile"
 METRIC_FILE = "bridge.prom"
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no",
@@ -103,6 +105,7 @@ def esc(v):
 
 
 def main():
+    envfile.load()
     started = time.time()
     host = os.environ.get("COMMON_BRIDGE_HOST")
     if not host:

@@ -32,7 +32,10 @@ import urllib.request
 
 import mutagen
 
-ROOT = os.environ.get("MUSIC_ROOT", "/mnt/Media/Music")
+import envfile
+
+envfile.load()
+ROOT = os.environ.get("MUSIC_ROOT") or os.path.join(os.environ.get("COMMON_MEDIA", "/mnt/Media"), "Music")
 MISS_FILE = os.environ.get("LYRICS_MISS_FILE",
                            os.path.expanduser("~/.cache/mediastack/lyrics-misses.json"))
 RETRY_AFTER = 30 * 86400

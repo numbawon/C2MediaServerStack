@@ -8,6 +8,9 @@
 # apps rewrite state around, not user-chosen values.
 set -euo pipefail
 
+# A relative folder means relative to where you ran this, not to the repo.
+[ -z "${1:-}" ] || set -- "$(realpath -m -- "$1")"
+
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 # Destination comes from .env so it moves with the storage layout rather

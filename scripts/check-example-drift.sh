@@ -44,6 +44,7 @@ normalize() {
     -e "s#${LAN_ROUTER}#192.168.1.1#g" \
     -e "s#${LAN_PREFIX}\.#192.168.1.#g" \
     -e "s#${COMMON_DOMAIN}#example.com#g" \
+    -e "s#$(pwd -P)#/home/youruser/C2MediaServerStack#g" \
     -e "s#/home/${REAL_USER}#/home/youruser#g" \
     -e "s#User=${REAL_USER}#User=youruser#g"
 }

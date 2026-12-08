@@ -81,6 +81,29 @@ updated=0
 would_update=0
 failed=0
 
+# Every check downloads an image, and a full pass can be tens of gigabytes.
+# A full disk takes databases and DNS down with it, so stop well short. btrfs
+# can also run out while df still shows room, when nothing is unallocated.
+MIN_FREE_GB="${MIN_FREE_GB:-25}"
+DOCKER_DIR=$(docker info --format '{{.DockerRootDir}}')
+
+require_space() {
+  local free unallocated
+  free=$(df -BG --output=avail "$DOCKER_DIR" | tail -1 | tr -dc '0-9')
+  if [ "$free" -lt "$MIN_FREE_GB" ]; then
+    echo "STOPPING: ${free} GB free for Docker, need ${MIN_FREE_GB} (MIN_FREE_GB)." >&2
+    echo "Clear unused images with: docker image prune" >&2
+    exit 1
+  fi
+  [ "$(df --output=fstype "$DOCKER_DIR" | tail -1)" = btrfs ] || return 0
+  unallocated=$(btrfs filesystem usage -b "$DOCKER_DIR" 2>/dev/null | awk '/Device unallocated/ {print $NF}')
+  if [ -n "$unallocated" ] && [ "$unallocated" -lt 2000000000 ]; then
+    echo "STOPPING: btrfs has under 2 GB unallocated. Run: sudo btrfs balance start -dusage=50 /" >&2
+    exit 1
+  fi
+}
+require_space
+
 echo "== Swarm services =="
 for svc in $(docker service ls --format '{{.Name}}'); do
   if is_excluded "$svc" "${SWARM_EXCLUDE[@]}"; then
@@ -89,6 +112,7 @@ for svc in $(docker service ls --format '{{.Name}}'); do
   # Swarm records the digest it deployed: repo:tag@sha256:...
   spec=$(docker service inspect "$svc" --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}')
   image=${spec%@*}
+  require_space
   if ! docker pull --quiet "$image" >/dev/null 2>&1; then
     echo "SKIP (pull failed): $svc  ($image)"
     continue
@@ -124,6 +148,7 @@ for f in "${COMPOSE_FILES[@]}"; do
     container_id=$(docker compose -f "$file" ps -q "$svc" 2>/dev/null || true)
     [ -z "$container_id" ] && continue  # not running, skip
     image=$(docker inspect "$container_id" --format '{{.Config.Image}}')
+    require_space
     if ! docker pull --quiet "$image" >/dev/null 2>&1; then
       echo "SKIP (pull failed): $svc  ($image)  [$file]"
       continue

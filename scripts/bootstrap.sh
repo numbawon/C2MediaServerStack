@@ -4,6 +4,13 @@
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
+# COMMON_CONFIG has to be an absolute path (Swarm requires it), so fill it in
+# from wherever this copy of the repo is, if it was left as the placeholder.
+if grep -qE '^COMMON_CONFIG=("?/home/youruser/[^"]*"?)?$' .env; then
+  sed -i "s|^COMMON_CONFIG=.*|COMMON_CONFIG=$(pwd -P)/.appdata|" .env
+  echo "Set COMMON_CONFIG=$(pwd -P)/.appdata in .env"
+fi
+
 set -a
 source .env
 set +a

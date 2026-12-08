@@ -27,7 +27,7 @@ for f in systemd/*.service systemd/*.timer systemd/*.conf; do
   # directives only; the install instructions in the comments legitimately
   # say "replace youruser", and a real path there is harmless
   bad=$(grep -nE '^(WorkingDirectory|ExecStart|ExecStartPre|ExecStop|EnvironmentFile)=' "$f" \
-        | grep -v "$PLACEHOLDER" | grep -E '/home/[^y]' || true)
+        | grep -v "$PLACEHOLDER" | grep -E "/home/[^y]|$(pwd -P)" || true)
   if [ -n "$bad" ]; then
     echo "    REAL PATH in $f:"
     echo "$bad" | sed 's/^/      /'

@@ -30,6 +30,8 @@ import subprocess
 import sys
 import time
 
+import envfile
+
 TEXTFILE_VOLUME = "node_exporter_textfile"
 METRIC_FILE = "media_watchdog.prom"
 PG_FILTER = "mediastack_pinepods-postgres"
@@ -119,6 +121,7 @@ def esc(v):
 
 
 def main():
+    envfile.load()
     started = time.time()
     media = os.environ.get("COMMON_MEDIA", "/mnt/Media")
     podcast_root = os.path.join(media, "Podcasts")

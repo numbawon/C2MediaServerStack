@@ -26,6 +26,15 @@ set +a
 
 python3 scripts/validate-env.py
 
+# A repo that was moved or renamed leaves COMMON_CONFIG pointing at the old
+# place, and apps would start against empty folders there.
+if [ ! -d "${COMMON_CONFIG:-}" ]; then
+  echo "COMMON_CONFIG=${COMMON_CONFIG:-<unset>} does not exist." >&2
+  echo "If you moved this repo, set it to $(pwd -P)/.appdata in .env," >&2
+  echo "then re-run ./scripts/install-units.sh." >&2
+  exit 1
+fi
+
 # Materialize deployment-specific configs kept out of Git. Safe and
 # idempotent; templates are the source of truth.
 deploy_component() {

@@ -26,13 +26,20 @@
 #   ./scripts/bridge-fix-bpf-buffer.sh --check    # report, change nothing
 set -euo pipefail
 
+ENV_FILE="$(dirname "${BASH_SOURCE[0]}")/../.env"
+if [ -z "${COMMON_BRIDGE_HOST:-}" ] && [ -f "$ENV_FILE" ]; then
+  set -a
+  . "$ENV_FILE"
+  set +a
+fi
+
 HOST="${COMMON_BRIDGE_HOST:-}"
 SIZE="${BRIDGE_PCAP_BUFFER:-16777216}"
 YAML=/usr/local/etc/suricata/suricata.yaml
 MODE="${1:-apply}"
 
 if [ -z "$HOST" ]; then
-  echo "COMMON_BRIDGE_HOST not set (source .env first)" >&2
+  echo "COMMON_BRIDGE_HOST not set in .env" >&2
   exit 1
 fi
 

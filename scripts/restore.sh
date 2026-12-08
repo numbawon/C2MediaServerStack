@@ -19,6 +19,10 @@
 # unpacking under a running app corrupts what you just restored.
 set -euo pipefail
 
+# Relative paths on the command line are relative to where you ran this.
+CALLER="$(pwd)"
+from_caller() { (cd "$CALLER" && realpath -m -- "$1"); }
+
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 REPO="$(pwd)"
 if [ -f .env ]; then
@@ -45,6 +49,10 @@ while [ $# -gt 0 ]; do
   esac
 done
 set -- "${args[@]}"
+
+[ -z "$TO" ] || TO=$(from_caller "$TO")
+# --from is a folder only if one is there; otherwise it names a backup or snapshot.
+if [ -n "$FROM" ] && [ -d "$(from_caller "$FROM")" ]; then FROM=$(from_caller "$FROM"); fi
 
 backup_dir() {
   local d="$FROM"
@@ -208,6 +216,7 @@ offsite() {
     list) "${run[@]}" restic/restic snapshots --compact ;;
     fetch)
       [ $# -eq 3 ] || usage
+      set -- "$1" "$2" "$(from_caller "$3")"
       mkdir -p "$3"
       [ -z "$(ls -A "$3")" ] || die "$3 is not empty"
       "${run[@]}" -v "$(cd "$3" && pwd):/out" restic/restic restore "${FROM:-latest}" --include "$2" --target /out

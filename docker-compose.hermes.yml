@@ -20,6 +20,10 @@
 # LAN rather than a Traefik route: it is an agent console, and this
 # host publishes nothing without Authentik in front of it.
 # ---------------------------------------------------------------------
+# Fixed so the project is not named after whatever folder the repo is in.
+# This is the name it already had from the original folder.
+name: c2mediaserverstack
+
 services:
   hermes:
     image: nousresearch/hermes-agent:latest

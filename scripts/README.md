@@ -5,7 +5,9 @@ explains why things are built the way they are. This page is the how.
 
 ## Before you run anything
 
-- Run commands from the repository root (`cd /path/to/C2MediaServerStack`).
+- The repo can live anywhere and be called anything. Scripts find their own
+  files, so you can run them from any folder. Examples here assume you are in
+  the repo root.
 - Settings come from `.env` (copy `.env.example`). Passwords and keys live in
   Docker secrets and the git-ignored `secrets/` folder.
 - Your user needs to be able to run `docker`. Run scripts on the **manager**
@@ -138,8 +140,9 @@ skipped on purpose.
 ./scripts/roll-unpinned.sh           # do it
 ```
 
-`-DryRun` downloads the images but restarts nothing. The first run on a server
-can take a long time. An update to the VPN briefly stops downloads.
+`-DryRun` downloads the images but restarts nothing. A full pass can be tens of
+gigabytes and take a long time, so the script stops if Docker's disk drops below
+25 GB free (`MIN_FREE_GB`). An update to the VPN briefly stops downloads.
 
 ### check-pinned-versions.sh
 **Read-only.** Says whether Traefik or Authentik have a newer release. Needs the
@@ -423,20 +426,27 @@ the main README): `mediastack-recovery`, `mediastack-download-up`,
 
 ### Installing the timers
 
-The unit files contain the placeholder `/home/youruser`. This swaps in your real
-path and user. Skip any job you do not use (for example the bridge ones).
+The files in `systemd/` use the placeholder `/home/youruser`. This script swaps
+in your real folder and user, installs them and turns them on.
 
 ```bash
-for t in systemd/mediastack-*.timer; do
-  u=${t%.timer}
-  sed -e "s|/home/youruser/C2MediaServerStack|$PWD|g" -e "s|^User=youruser$|User=$USER|" \
-    "$u.service" | sudo tee "/etc/systemd/system/${u##*/}.service" >/dev/null
-  sudo cp "$t" /etc/systemd/system/
-  sudo systemctl daemon-reload
-  sudo systemctl enable --now "${t##*/}"
-done
-./scripts/check-unit-paths.sh
+./scripts/install-units.sh              # every scheduled job
+./scripts/install-units.sh recovery     # only the ones you name
+./scripts/install-units.sh --to /tmp/u  # just write the files, to look at them
 ```
+
+Run it as your normal user. It asks for sudo itself. Router and bridge jobs are
+skipped if you have not configured those.
+
+### Moving or renaming the repo folder
+
+1. In `.env`, set `COMMON_CONFIG` to the new folder plus `/.appdata`.
+   (`deploy.sh` refuses to run until it points somewhere real.)
+2. `./scripts/install-units.sh`
+3. `./scripts/deploy.sh configured`
+4. If you have worker nodes, their backup keys still point at the old folder.
+   Set `repo_dir` in `ansible/inventory.ini` to the new folder and re-run the
+   node-maintenance playbook.
 
 ---
 

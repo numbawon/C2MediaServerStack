@@ -34,6 +34,8 @@ import subprocess
 import sys
 import time
 
+import envfile
+
 TEXTFILE_VOLUME = "node_exporter_textfile"
 METRIC_FILE = "router.prom"
 SSH = ["ssh", "-o", "BatchMode=yes", "-o", "StrictHostKeyChecking=no",
@@ -128,6 +130,7 @@ def discover(main):
 
 
 def main_fn():
+    envfile.load()
     started = time.time()
     router = os.environ.get("COMMON_LAN_ROUTER")
     if not router:

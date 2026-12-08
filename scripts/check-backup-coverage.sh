@@ -72,7 +72,7 @@ done < <(docker ps --format '{{.Names}} {{.Image}}')
 echo "== Folders apps can write to"
 # .appdata and COMMON_APPDATA are backed up whole. Media and the file share
 # are deliberately not backed up. The repo itself is in git.
-roots=("$(pwd)" "${COMMON_APPDATA:-/nonexistent}" "${COMMON_MEDIA:-/mnt/Media}" /mnt/Storage /var /run /tmp /dev /sys /proc)
+roots=("$(pwd)" "${COMMON_APPDATA:-/nonexistent}" "${COMMON_MEDIA:-/mnt/Media}" "${COMMON_STORAGE:-/mnt/Storage}" /var /run /tmp /dev /sys /proc)
 ids=$(docker ps -q)
 # shellcheck disable=SC2086
 while read -r src; do

@@ -29,6 +29,9 @@
 # Exit:  0 all dumps written and verified, 1 if any failed.
 set -uo pipefail
 
+# A relative folder means relative to where you ran this, not to the repo.
+[ -z "${1:-}" ] || set -- "$(realpath -m -- "$1")"
+
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 TARGET="${1:-}"

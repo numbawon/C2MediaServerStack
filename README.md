@@ -3104,22 +3104,13 @@ trimming. All twelve:
 | `mediastack-trim-logs` | hourly | Caps runaway container logs |
 
 ```bash
-cd /path/to/C2MediaServerStack
-for u in backup-local backup-offsite verify-backups media-watchdog \
-         ai-digest vpn-watchdog trim-logs authentik-watchdog crowdsec-geo \
-         router-exporter prowlarr-metrics lidarr-filer conversions-exporter; do
-  sed -e "s|/home/youruser/C2MediaServerStack|$PWD|g" -e "s|^User=youruser$|User=$USER|" \
-    "systemd/mediastack-$u.service" | sudo tee "/etc/systemd/system/mediastack-$u.service" >/dev/null
-  sudo cp "systemd/mediastack-$u.timer" /etc/systemd/system/
-done
-sudo systemctl daemon-reload
-sudo systemctl enable --now mediastack-{backup-local,backup-offsite,verify-backups,media-watchdog,ai-digest,vpn-watchdog,trim-logs,authentik-watchdog,crowdsec-geo,router-exporter,prowlarr-metrics,lidarr-filer,conversions-exporter}.timer
+./scripts/install-units.sh
 ```
 
-That loop substitutes the repo path rather than copying verbatim, which
-matters: the shipped units carry `/home/youruser/...` and a plain `cp`
-installs units that point at a directory which does not exist. They fail
-on first fire, and a timer that has never fired looks identical to one
+That script substitutes the repo's real path and your user rather than copying
+verbatim, which matters: the shipped units carry `/home/youruser/...` and a
+plain `cp` installs units that point at a directory which does not exist. They
+fail on first fire, and a timer that has never fired looks identical to one
 that has nothing to report.
 
 Check them with `systemctl list-timers 'mediastack-*'`. A `LAST` column of
