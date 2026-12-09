@@ -8,7 +8,7 @@
 #   ./scripts/deploy.sh plex        # docker compose -f docker-compose.plex.yml up -d
 #   ./scripts/deploy.sh dns         # docker compose -f docker-compose.dns.yml up -d (Pi-hole)
 #   ./scripts/deploy.sh ai          # docker compose -f docker-compose.ai.yml up -d (Ollama + Open WebUI)
-#   ./scripts/deploy.sh comfyui     # docker compose -f docker-compose.comfyui.yml up -d --build (ComfyUI, on demand)
+#   ./scripts/deploy.sh comfyui     # ComfyUI, built and left stopped; its gate starts it on a visit
 #   ./scripts/deploy.sh tdarr       # docker compose -f docker-compose.tdarr.yml up -d
 #   ./scripts/deploy.sh audiomuse   # docker compose -f docker-compose.audiomuse.yml up -d (AudioMuse-AI)
 #   ./scripts/deploy.sh ids         # docker compose -f docker-compose.ids.yml up -d (Suricata + CrowdSec)
@@ -92,7 +92,9 @@ case "$1" in
     docker compose -f docker-compose.ai.yml up -d $UP_FLAGS
     ;;
   comfyui)
-    docker compose -f docker-compose.comfyui.yml up -d --build $UP_FLAGS
+    # The gate runs; ComfyUI is only created, and started by a visit.
+    docker compose -f docker-compose.comfyui.yml up -d $UP_FLAGS comfy-sock comfy-gate
+    docker compose -f docker-compose.comfyui.yml up --no-start --build $UP_FLAGS comfyui
     ;;
   tdarr)
     docker compose -f docker-compose.tdarr.yml up -d $UP_FLAGS

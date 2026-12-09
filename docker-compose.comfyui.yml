@@ -6,13 +6,17 @@
 #
 # Not in COMMON_DEPLOYMENT_COMPONENTS on purpose. It holds VRAM while a
 # model is loaded and the card is shared with Plex, Ollama and the desktop,
-# so it is started when wanted (`./scripts/deploy.sh comfyui`) and stopped
-# after (`docker compose -f docker-compose.comfyui.yml down`).
+# so it only runs while wanted. `./scripts/deploy.sh comfyui` builds it,
+# leaves it stopped and starts comfy-gate, which starts it when an admin
+# opens comfyui.<domain> and stops it after COMFYUI_IDLE_MINUTES (30)
+# without work. To stop it sooner: docker stop comfyui. `down` removes the
+# gate too, so deploy again afterwards.
 #
-# Loopback only, no Traefik route. ComfyUI has no authentication, and its
-# custom-node manager can install and run arbitrary Python, so anything that
-# can reach the port can run code on this host. From another machine,
-# tunnel: ssh -L 8188:127.0.0.1:8188 <host>.
+# ComfyUI has no authentication, and its custom-node manager can install and
+# run arbitrary Python, so anything that can reach it can run code on this
+# host. It is published on loopback only and shares a network with nothing
+# but the gate, which takes requests only from Traefik carrying Authentik's
+# Admin group. From the host or an ssh tunnel: 127.0.0.1:8188.
 
 x-logging: &logging
   driver: json-file
@@ -51,3 +55,54 @@ services:
               count: ${COMMON_NVIDIA_DEVICE_COUNT}
               capabilities: [gpu]
     restart: "no"
+    networks:
+      - default
+
+  # Starts ComfyUI on a visit, passes traffic through, stops it when idle.
+  comfy-gate:
+    logging: *logging
+    image: python:3-alpine
+    container_name: comfy-gate
+    command: ["python", "-u", "/app/gate.py"]
+    environment:
+      - TZ=${COMMON_TZ}
+      - IDLE_MINUTES=${COMFYUI_IDLE_MINUTES:-30}
+    volumes:
+      - ./comfyui/gate:/app:ro
+    user: "65534:65534"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/_gate/health"]
+      interval: 30s
+    networks:
+      - default
+      - control
+      - edge
+    restart: unless-stopped
+
+  # The gate's only Docker access: start and stop. ComfyUI cannot reach it.
+  comfy-sock:
+    logging: *logging
+    image: tecnativa/docker-socket-proxy:latest
+    container_name: comfy-sock
+    environment:
+      - POST=1
+      - ALLOW_START=1
+      - ALLOW_STOP=1
+      - EVENTS=0
+      - PING=0
+      - VERSION=0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - control
+    restart: unless-stopped
+
+networks:
+  default:
+  control:
+    internal: true
+  edge:
+    external: true

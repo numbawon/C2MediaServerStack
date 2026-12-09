@@ -213,6 +213,18 @@ http:
           - X-authentik-meta-version
 
   routers:
+    # ComfyUI, started on demand. comfy-gate wakes it on a visit, passes
+    # traffic through and stops it when idle. It takes requests only from
+    # Traefik and only from the Admin group, since ComfyUI has no login.
+    comfyui:
+      rule: 'Host(`comfyui.{{ env "COMMON_DOMAIN" }}`)'
+      entryPoints:
+        - web
+        - websecure
+      middlewares:
+        - authentik
+      service: comfy-gate
+
     # ttyd (web terminal) runs on the HOST via systemd, not in this stack --
     # same reasoning as plex/qbittorrent below: Traefik's swarmMode docker
     # provider can't discover it, so it gets a static entry too. Reached via
@@ -475,6 +487,11 @@ http:
       service: seerr-redirect-target
 
   services:
+    comfy-gate:
+      loadBalancer:
+        servers:
+          - url: "http://comfy-gate:8080"
+
     # Direct docker_gwbridge IP, not host.docker.internal -- Docker's
     # "host-gateway" extra_hosts value resolves to the plain docker0 bridge
     # (172.17.0.1), which Traefik's overlay-only container isn't even

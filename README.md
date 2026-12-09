@@ -1741,13 +1741,30 @@ being down rather than like a missing record.
 CUDA 12.6 build of PyTorch). Same GPU-reservation reasoning as Ollama, so it
 is a standalone compose, and the same Debian-image rule applies.
 
-**On demand, not always on.** It is left out of
+**On demand, started by a visit.** It is left out of
 `COMMON_DEPLOYMENT_COMPONENTS` and has `restart: "no"`. A loaded model holds
-VRAM that Plex, Ollama and the desktop share, so start it when you want
-images and stop it afterwards with
-`docker compose -f docker-compose.comfyui.yml down`. `COMFYUI_ARGS` in
-`.env` (default `--lowvram`) is passed straight to ComfyUI; on an 8 GB card
-that is what lets an SDXL checkpoint run alongside a desktop session.
+VRAM that Plex, Ollama and the desktop share, so it only runs while wanted.
+`./scripts/deploy.sh comfyui` builds it and leaves it stopped, and starts
+`comfy-gate`, which sits behind `comfyui.<domain>`. An admin opening that
+page starts the container (about 20 seconds, with a waiting page), traffic
+including websockets then passes straight through, and the gate stops it
+again after `COMFYUI_IDLE_MINUTES` (default 30) with nothing running, queued
+or being changed. `docker stop comfyui` stops it sooner; `docker compose
+-f docker-compose.comfyui.yml down` removes the gate as well, so deploy
+again after. `COMFYUI_ARGS` in `.env` (default `--lowvram`) is passed
+straight to ComfyUI; on an 8 GB card that is what lets an SDXL checkpoint
+run alongside a desktop session.
+
+**Why it is safe to expose.** ComfyUI has no login and its custom-node
+manager runs arbitrary Python, so it shares a network with nothing but the
+gate. The gate accepts requests only from Traefik, and only ones carrying
+Authentik's `Admin` group; a cross-site POST or websocket (wrong `Origin`) is
+refused. Its Docker access is a socket proxy that allows `start` and `stop`
+and nothing else, on a network ComfyUI cannot reach. Setting it up for a new
+install: `scripts/authentik-proxy-app.sh comfyui comfyui.<domain> Admin`, a
+CNAME (`cloudflared tunnel route dns mediastack comfyui.<domain>`) and
+`scripts/sync-local-dns.py --apply`. Direct access from the host or an ssh
+tunnel stays at `127.0.0.1:8188`.
 
 **Loopback only, no Traefik route.** ComfyUI has no authentication and its
 custom-node manager installs and runs arbitrary Python, so anything that can
