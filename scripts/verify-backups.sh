@@ -200,7 +200,8 @@ if [ "$age_days" -ge "$RESTORE_INTERVAL_DAYS" ]; then
   DB_TEST_CONTAINER="verify-dbrestore-$$"
 
   cleanup_dbtest() {
-    docker rm -f "$DB_TEST_CONTAINER" >/dev/null 2>&1 || true
+    # -v, or the restored database can outlive the container in a volume.
+    docker rm -f -v "$DB_TEST_CONTAINER" >/dev/null 2>&1 || true
   }
   trap 'cleanup_dbtest; cleanup_scratch' EXIT
 
