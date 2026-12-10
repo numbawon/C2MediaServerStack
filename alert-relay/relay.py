@@ -23,6 +23,7 @@ Config, all via env:
   NTFY_TOKEN_FILE path to a file holding the token (preferred)
   NTFY_TOKEN      the token inline                 (fallback, for testing)
   LISTEN_PORT     port to receive webhooks on      (default 8080)
+  NTFY_ICON       URL of a PNG shown on the notification (optional, Android)
 """
 import json
 import os
@@ -34,6 +35,7 @@ from http.server import BaseHTTPRequestHandler, HTTPServer
 NTFY_URL = os.environ.get("NTFY_URL", "http://ntfy:80").rstrip("/")
 NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "alerts")
 LISTEN_PORT = int(os.environ.get("LISTEN_PORT", "8080"))
+NTFY_ICON = os.environ.get("NTFY_ICON", "")
 
 
 def _read_token() -> str:
@@ -81,6 +83,8 @@ def publish(title, body, priority, tags):
         "Tags": ",".join(tags),
         "Content-Type": "text/plain; charset=utf-8",
     }
+    if NTFY_ICON:
+        headers["Icon"] = NTFY_ICON
     if NTFY_TOKEN:
         headers["Authorization"] = f"Bearer {NTFY_TOKEN}"
     req = urllib.request.Request(

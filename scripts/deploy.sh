@@ -53,7 +53,13 @@ case "$1" in
     docker build --quiet \
       --tag "${COMMON_LAN_IP}:5000/c2mediaserverstack/zork:1" \
       --file zork/Dockerfile zork >/dev/null
-    docker stack deploy -c docker-stack.yml mediastack
+    # Local-only additions (not tracked): docker-stack.local.yml adds services,
+    # traefik/dynamic/local.yml adds Traefik routes and middlewares. The
+    # latter must exist, because the websecure entrypoint calls `edge-hook`.
+    [ -f traefik/dynamic/local.yml ] || cp traefik/local.yml.example traefik/dynamic/local.yml
+    local_stack=()
+    [ -f docker-stack.local.yml ] && local_stack=(-c docker-stack.local.yml)
+    docker stack deploy -c docker-stack.yml "${local_stack[@]}" mediastack
     # Push after deploy, not before: on a from-scratch bootstrap the
     # registry service does not exist until this same deploy creates it.
     # Non-fatal, same reasoning as roll-unpinned.sh's pull failures --

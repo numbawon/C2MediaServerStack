@@ -438,7 +438,7 @@ services:
       # traefik/dynamic/dynamic.yml for why that returns 418 here.
       - --entrypoints.web.http.middlewares=redirect-https@file
       - --entrypoints.websecure.address=:443
-      - --entrypoints.websecure.http.middlewares=force-forwarded-proto@file,ratelimit@file,security-headers@file,crowdsec@file
+      - --entrypoints.websecure.http.middlewares=edge-hook@file,force-forwarded-proto@file,ratelimit@file,security-headers@file,crowdsec@file
       - --entrypoints.websecure.forwardedheaders.trustedips=${COMMON_EDGE_SUBNET}
       # One wildcard cert for the whole entrypoint rather than a
       # per-router certresolver: every router that gains `websecure` is
@@ -1915,6 +1915,7 @@ services:
       - NTFY_URL=http://ntfy:80
       - NTFY_TOPIC=alerts
       - NTFY_TOKEN_FILE=/run/secrets/ntfy_relay_token
+      - NTFY_ICON=${NTFY_ICON:-}
       # Unbuffered, or the container logs stay empty until the process
       # exits and debugging a silent alert path becomes guesswork.
       - PYTHONUNBUFFERED=1

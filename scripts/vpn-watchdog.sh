@@ -38,6 +38,8 @@ VPN_CONTAINER=${VPN_CONTAINER:-vpn-client}
 STATE_DIR=${STATE_DIR:-/var/lib/mediastack}
 STATE="$STATE_DIR/vpn-public-ip"
 NTFY_TOPIC=${NTFY_TOPIC:-alerts}
+# Optional notification icon (a PNG URL), from the environment or .env.
+NTFY_ICON=${NTFY_ICON:-$(sed -n 's/^NTFY_ICON=//p' "$(dirname "${BASH_SOURCE[0]}")/../.env" 2>/dev/null || true)}
 
 log() { echo "[vpn-watchdog] $*"; }
 
@@ -54,6 +56,7 @@ notify() {
   docker exec "$traefik" wget -qO- --timeout=15 \
     --header="Authorization: Bearer $tk" \
     --header="Title: $1" --header="Priority: $2" --header="Tags: $3" \
+    ${NTFY_ICON:+--header="Icon: $NTFY_ICON"} \
     --post-data="$4" "http://ntfy:80/$NTFY_TOPIC" >/dev/null 2>&1 \
       && log "notified: $1" || log "ntfy publish failed"
 }

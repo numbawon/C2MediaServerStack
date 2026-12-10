@@ -451,20 +451,26 @@ groups:
 
   - name: updates
     rules:
-      # Diun sets this to 1 per image when a newer digest exists
-      # upstream. This is the replacement for Watchtower: you get told,
-      # you read the release notes, you decide. Nothing updates itself.
+      # Diun sets this to 1 per image when a newer digest exists upstream.
+      # scripts/night-shift.sh applies most updates every Wednesday, so an
+      # update that has been waiting more than eight days is one it does NOT
+      # handle (Traefik, Authentik, the databases, Pi-hole), or one that
+      # keeps failing. That is the one worth reading release notes for.
+      # max by (image) folds the same image seen by several providers or
+      # nodes into one alert.
       - alert: ImageUpdateAvailable
-        expr: diun_image_update_available == 1
-        for: 15m
+        expr: max by (image) (diun_image_update_available) == 1
+        for: 192h
         labels:
           severity: info
         annotations:
-          summary: "Update available: {{ $labels.image }}"
+          summary: "Update waiting over 8 days: {{ $labels.image }}"
           description: >-
-            A newer image was published for {{ $labels.image }}
-            (found by the {{ $labels.provider }} provider). Read the
-            changelog, then bump it deliberately.
+            A newer image has been published for {{ $labels.image }} for
+            more than eight days and the weekly night shift has not applied
+            it. Either it is one of the services updated by hand (read the
+            changelog, then bump it deliberately) or its updates keep
+            rolling back: see `journalctl -u mediastack-night-shift`.
 
       - alert: DiunTrackingNothing
         # DiunStale only proves a run happened. This catches a run that

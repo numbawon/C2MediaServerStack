@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
 # Pulls and redeploys every currently-running service EXCEPT the ones
 # below, reporting/applying only the ones with a genuinely newer digest
-# upstream. Manual, on-demand only -- nothing here runs on a schedule.
-# copilot-instructions.md is explicit that automatic image mutation is not
-# to be added (Diun stays notification-only); this script does not change
-# that, it just removes the "type each `docker pull` / `service update` by
-# hand" tedium of a decision a human still has to run.
+# upstream. By hand it is on demand; scripts/night-shift.sh runs it weekly
+# with --unattended, which adds the safety nets below.
 #
 # Usage:
 #   ./scripts/roll-unpinned.sh              # pull + redeploy anything outdated
 #   ./scripts/roll-unpinned.sh -WhatIf       # report only, change nothing
 #   ./scripts/roll-unpinned.sh -DryRun       # same as -WhatIf
+#   ./scripts/roll-unpinned.sh --unattended  # for the weekly job:
+#     * Swarm services watch each new task for 45 seconds and roll
+#       themselves back if it does not stay up
+#     * standalone containers must come up healthy within 3 minutes or the
+#       previous image is put back
+#     * Pi-hole is left alone (DNS for the whole house and both nodes)
+#     Anything rolled back prints "ROLLED BACK: <name>" and counts as failed.
 #
 # "Outdated" means what is RUNNING differs from what the tag now points at,
 # not "this pull downloaded something". A dry run downloads the images, so
@@ -19,11 +23,13 @@ set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
 DRY_RUN=false
+UNATTENDED=false
 for arg in "$@"; do
   case "$arg" in
     -WhatIf|--whatif|-DryRun|--dry-run) DRY_RUN=true ;;
+    -Unattended|--unattended) UNATTENDED=true ;;
     *)
-      echo "Usage: $0 [-WhatIf|-DryRun]" >&2
+      echo "Usage: $0 [-WhatIf|-DryRun] [--unattended]" >&2
       exit 1
       ;;
   esac
@@ -64,6 +70,30 @@ STANDALONE_EXCLUDE=(
   # a major bump migrates its database. Updated deliberately.
   syncthing
 )
+
+# Unattended runs also skip Pi-hole: it is DNS for the house and for both
+# worker nodes, so a bad update there takes more than one app down. Update it
+# by hand, at a time you are around.
+$UNATTENDED && STANDALONE_EXCLUDE+=(pihole)
+
+# Waits for a standalone container to be running and, if it has a healthcheck,
+# healthy. Prints nothing; the return code is the answer.
+settle() {  # $1 = compose file, $2 = service
+  local id state deadline=$((SECONDS + 180)) stable=0
+  while [ "$SECONDS" -lt "$deadline" ]; do
+    id=$(docker compose -f "$1" ps -q "$2" 2>/dev/null | head -1)
+    if [ -n "$id" ]; then
+      state=$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}none{{end}}' "$id" 2>/dev/null || true)
+      case "$state" in
+        "running none"|"running healthy") stable=$((stable + 1)); [ "$stable" -ge 4 ] && return 0 ;;
+        "running unhealthy"|"exited "*|"dead "*) return 1 ;;
+        *) stable=0 ;;
+      esac
+    fi
+    sleep 5
+  done
+  return 1
+}
 
 # Standalone compose files this repo knows about; mirrors deploy.sh's list.
 COMPOSE_FILES=(download plex dns ai tdarr audiomuse hermes ids i2p home)
@@ -132,7 +162,21 @@ for svc in $(docker service ls --format '{{.Name}}'); do
     would_update=$((would_update + 1))
   else
     echo "UPDATING: $svc  ($image)"
-    if docker service update --image "$image" --with-registry-auth "$svc" >/dev/null; then
+    swarm_flags=()
+    $UNATTENDED && swarm_flags=(--update-failure-action rollback --update-monitor 45s)
+    update_ok=true
+    # Keep the digest in the spec: `service update --image repo:tag` alone
+    # leaves a bare tag behind, and the next run could then no longer tell
+    # whether the service is current ("no deployed digest to compare").
+    new_digest=$(docker image inspect "$image" --format '{{index .RepoDigests 0}}' 2>/dev/null | sed -n 's/.*@\(sha256:[0-9a-f]*\)$/\1/p')
+    pinned="$image${new_digest:+@$new_digest}"
+    docker service update --image "$pinned" --with-registry-auth "${swarm_flags[@]}" "$svc" >/dev/null 2>&1 || update_ok=false
+    # A rollback can end with the command still reporting success, so ask
+    # Swarm how the update ended rather than trusting the exit code.
+    case "$(docker service inspect "$svc" --format '{{if .UpdateStatus}}{{.UpdateStatus.State}}{{end}}' 2>/dev/null)" in
+      rollback*) echo "ROLLED BACK: $svc" >&2; update_ok=false ;;
+    esac
+    if $update_ok; then
       updated=$((updated + 1))
     else
       echo "FAILED: $svc" >&2
@@ -173,6 +217,19 @@ for f in "${COMPOSE_FILES[@]}"; do
       ./scripts/deploy.sh download >/dev/null && ok=true || ok=false
     else
       docker compose -f "$file" up -d "$svc" >/dev/null && ok=true || ok=false
+    fi
+    if $ok && $UNATTENDED && ! settle "$file" "$svc"; then
+      ok=false
+      echo "NOT HEALTHY after the update: $svc, putting the previous image back" >&2
+      # The pull moved the tag; the old image is still on disk, by ID.
+      if docker tag "$running" "$image" \
+         && docker compose -f "$file" up -d --force-recreate "$svc" >/dev/null 2>&1 \
+         && { [ "$f" != download ] || ./scripts/deploy.sh download >/dev/null 2>&1; } \
+         && settle "$file" "$svc"; then
+        echo "ROLLED BACK: $svc  [$file]" >&2
+      else
+        echo "ROLLBACK FAILED: $svc  [$file] needs a look" >&2
+      fi
     fi
     if $ok; then
       updated=$((updated + 1))

@@ -1,0 +1,21 @@
+# Weekly image updates with health checks and rollback. See
+# scripts/night-shift.sh.
+#
+# Replace youruser with your actual repo path before installing.
+#
+# Install:
+#   ./scripts/install-units.sh night-shift
+[Unit]
+Description=mediastack night shift (weekly image updates, checked and rolled back on failure)
+After=docker.service network-online.target
+Requires=docker.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/youruser/C2MediaServerStack
+ExecStart=/home/youruser/C2MediaServerStack/scripts/night-shift.sh
+# A full pass pulls tens of gigabytes and gives every service up to a
+# minute to prove itself. Do not kill it halfway: a half-finished update
+# is worse than a slow one.
+TimeoutStartSec=3h

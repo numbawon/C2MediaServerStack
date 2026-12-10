@@ -1,0 +1,16 @@
+# Where your own Traefik additions go, without editing a tracked file.
+#
+# scripts/deploy.sh copies this to traefik/dynamic/local.yml (not tracked)
+# when that file is missing. Add routers, middlewares and services there and
+# Traefik picks them up live.
+#
+# `edge-hook` must exist: docker-stack.yml puts it first on the websecure
+# entrypoint, so every secure route passes through it. Out of the box it
+# changes nothing. Make it a chain of your own middlewares to run them on
+# every route (for example a custom error page for a down app).
+http:
+  middlewares:
+    edge-hook:
+      headers:
+        customResponseHeaders:
+          X-Edge: ""

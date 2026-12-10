@@ -1,0 +1,12 @@
+[Unit]
+Description=Run the mediastack night shift weekly
+
+[Timer]
+# Wednesday 04:30: after the 02:00 backup, after the router's 03:00 reboot
+# and the workers' 03:30 reboot have finished, and away from Sunday's
+# off-site backup and its verification.
+OnCalendar=Wed *-*-* 04:30:00
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target

@@ -695,8 +695,12 @@ as every other hostname.
   jump there breaks config syntax or data compatibility -- see
   `scripts/check-pinned-versions.sh` and the `is-it-new` pattern in the
   comments near those services before bumping them. Everything else is
-  on `:latest`, and *nothing* auto-updates -- Diun notifies you when a
-  newer image ships and you decide. Check current tags yourself before
+  on `:latest`. `scripts/night-shift.sh` (weekly, Wednesday 04:30; install
+  with `./scripts/install-units.sh night-shift`) updates them, checks each
+  one came back and rolls back any that did not, then sends one ntfy note.
+  Traefik, Authentik, the databases and Pi-hole are left out of that on
+  purpose; Diun notifies you when one of those has a newer image and you
+  decide. Check current tags yourself before
   first deploy rather than trusting `:latest` blindly.
 - **Pi-hole vs systemd-resolved**: Pi-hole needs port 53. Check
   `sudo ss -tlnp | grep :53` -- if `systemd-resolved`'s stub listener is
@@ -1733,6 +1737,20 @@ cloudflared tunnel route dns mediastack ai.yourdomain.com
 
 Without it the name simply does not resolve, which looks like the service
 being down rather than like a missing record.
+
+## Local-only additions
+
+Anything personal to one install (custom error pages, themed assets, extra
+routes) lives in two untracked files, so the tracked ones stay generic and a
+`git checkout` can never break a running stack:
+
+- `docker-stack.local.yml` adds services. `scripts/deploy.sh stack` includes
+  it in `docker stack deploy` when it exists.
+- `traefik/dynamic/local.yml` adds Traefik routers, middlewares and
+  services, picked up live. It must define `edge-hook`, the middleware the
+  websecure entrypoint runs first; `traefik/local.yml.example` is the no-op
+  version, and deploy installs it if the file is missing.
+- `NTFY_ICON` in `.env` (optional) is a PNG URL shown on notifications.
 
 ## ComfyUI (image generation)
 

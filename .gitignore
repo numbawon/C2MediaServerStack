@@ -59,3 +59,7 @@ traefik/dynamic/managed.yml
 
 # Copies scripts/restore.sh saves before overwriting anything.
 .pre-restore/
+
+# Local-only additions to the stack and to Traefik (see scripts/deploy.sh)
+docker-stack.local.yml
+traefik/dynamic/local.yml
