@@ -513,10 +513,16 @@ groups:
       - alert: IndexerFailureRateHigh
         # Real Prowlarr traffic, not a synthetic probe. An indexer that fails
         # a fifth of its queries is degrading searches now, and the *arrs
-        # report it as "nothing found" rather than as an error.
+        # report it as "nothing found" rather than as an error. Needs at
+        # least 5 queries: Prowlarr stops querying an indexer it has disabled,
+        # so a dead one never builds a sample and one failure is not a rate.
         expr: >-
-          sum by (indexer,solver) (mediastack_prowlarr_queries{result="failure"})
-          / sum by (indexer,solver) (mediastack_prowlarr_queries) > 0.20
+          (
+            sum by (indexer,solver) (mediastack_prowlarr_queries{result="failure"})
+            / sum by (indexer,solver) (mediastack_prowlarr_queries) > 0.20
+          )
+          and on (indexer,solver)
+          sum by (indexer,solver) (mediastack_prowlarr_queries) >= 5
         for: 1h
         labels:
           severity: warning
