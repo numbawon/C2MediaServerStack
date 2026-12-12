@@ -49,7 +49,7 @@ each management script, see [scripts/README.md](scripts/README.md).
 | **Portainer** | Docker management UI, itself gated by Authentik (both the outer forward-auth gate *and* its own real OIDC login -- see below). |
 | **Pi-hole** | Network-wide DNS ad-blocking; also this stack's local DNS. |
 | **docker-socket-proxy** | The *only* thing that touches `/var/run/docker.sock` directly. Everything else that needs Docker API access goes through this, scoped to a minimal read-mostly permission set. |
-| **Diun** | Watches registries and *notifies* when a newer image ships. It has no write access and updates nothing -- every bump is a deliberate decision. Replaced Watchtower; see "Updates". |
+| **Diun** | Watches registries and *notifies* when a newer image ships. It has no write access and updates nothing itself. The weekly night shift applies most updates with rollback, and a short list is updated by hand; see "Updates". Replaced Watchtower. |
 | **Prometheus, Alertmanager, alert-relay, ntfy** | The alert path. Prometheus evaluates rules, Alertmanager routes them, `alert-relay` formats them, ntfy pushes them to a phone. |
 | **Recyclarr** | Syncs TRaSH Guides quality profiles and custom formats into Sonarr/Radarr. No web UI and no API: a cron'd one-shot, so there is no hostname and no Authentik application. |
 | **Cleanuparr** | Removes stalled, slow and known-malware downloads from the *arr queues and re-searches, and deletes imported downloads at ratio 4 or after 60 days of seeding. Admin tier, because it deletes things. |
@@ -4372,7 +4372,7 @@ grep -hE "^      - alert:|severity:|summary:" prometheus/rules/*.yml
 | **Image updates** | | |
 | `DiunStale` | warning | Diun has not completed a run in over 26 hours |
 | `DiunTrackingNothing` | warning | Diun completed a run but is tracking no images |
-| `ImageUpdateAvailable` | info | Update available: <label> |
+| `ImageUpdateAvailable` | info | Update waiting over 8 days: <label> (the night shift has not applied it; update it by hand) |
 | `TdarrTranscodeErrors` | warning | Tdarr has failed jobs (originals left untouched) |
 | `TdarrNoWorkers` | info | Tdarr libraries are enabled but the node has no transcode workers |
 | `TdarrApiUnreachable` | warning | The conversions exporter cannot read Tdarr's API |
