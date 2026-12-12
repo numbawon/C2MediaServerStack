@@ -877,7 +877,10 @@ services:
         - "traefik.http.routers.vaultwarden-web.entrypoints=web,websecure"
         - "traefik.http.routers.vaultwarden-web.middlewares=authentik@file"
         - "traefik.http.routers.vaultwarden-web.service=vaultwarden"
-        - "traefik.http.routers.vaultwarden-web.priority=1"
+        # 2, not 1: a catch-all (Traefik file config) sits at priority 1 and
+        # won the tie, so the web vault showed that catch-all's 404. Still
+        # far below the api (100) and admin (32) routers.
+        - "traefik.http.routers.vaultwarden-web.priority=2"
         # Admin panel: its own hostname so it can be gated Admin-only.
         # NOT an addprefix rewrite -- Vaultwarden's own admin.js derives its
         # base URL by finding "/admin" literally in window.location.pathname
