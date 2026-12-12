@@ -63,3 +63,7 @@ traefik/dynamic/managed.yml
 # Local-only additions to the stack and to Traefik (see scripts/deploy.sh)
 docker-stack.local.yml
 traefik/dynamic/local.yml
+
+# Key material and dependency folders that should never be tracked
+*.pem
+node_modules/
