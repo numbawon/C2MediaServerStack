@@ -4150,12 +4150,76 @@ disk.
 
 ## Updates
 
-Nothing in this stack updates itself. **Diun** checks registries daily
-and tells you when a newer image ships; you read the changelog and bump
-it deliberately.
+Updates come in three layers. **Diun** detects newer images, the weekly
+**night shift** applies most of them with a safety net, and a short list of
+sensitive services is updated by hand after you read the release notes.
 
-This replaced Watchtower, and the reason is worth writing down because
-the old setup looked correct and was not:
+### The night shift
+
+A systemd timer runs `scripts/night-shift.sh` every Wednesday at 04:30, after
+the 02:00 backup. It runs `scripts/roll-unpinned.sh --unattended` with a look
+at `scripts/status.sh` before and after, so a problem the update caused shows
+up as new even when older ones are still open.
+
+- **Swarm services** are watched for 45 seconds after each new task starts and
+  roll themselves back if it does not stay up.
+- **Standalone containers** (the download stack, Plex and the like) must come up
+  healthy within three minutes, or the previous image is put back.
+- **You hear only when something changed.** One ntfy note lists what was
+  updated. A high-priority note says if anything rolled back, failed or is newly
+  broken. A quiet week sends nothing.
+
+Install the timer once with `./scripts/install-units.sh night-shift`, then
+confirm it with `systemctl list-timers | grep night`. Run it yourself, or just
+see what it would do, with:
+
+```
+./scripts/night-shift.sh -WhatIf    # report only, change nothing
+./scripts/night-shift.sh            # what the timer runs
+```
+
+Logs: `journalctl -u mediastack-night-shift`.
+
+### Updated by hand
+
+These are never touched by the night shift, because a bad update takes more
+down than one app, or migrates data:
+
+- **Traefik, Authentik and traefik-manager.** Read the release notes first.
+  Traefik is the front door, Authentik is the login, and traefik-manager can
+  rewrite Traefik's own auth.
+- **The databases and caches:** Postgres and Redis, plus the Immich, PinePods
+  and Mattermost databases and the AudioMuse database.
+- **PinePods**, whose image is built locally by `deploy.sh stack` and never
+  pulled from a registry.
+- **Syncthing**, pinned to the 2 series because a major version migrates its
+  database.
+- **Pi-hole**, skipped on unattended runs because it is DNS for the whole house
+  and both worker nodes.
+
+When one of these has a newer image waiting for more than eight days, the
+`ImageUpdateAvailable` alert tells you, so a hand-updated service cannot be
+forgotten.
+
+### Diun
+
+Diun checks registries daily and records what it finds. It has a **Swarm
+provider** that reads services directly, plus a Docker provider for the
+standalone containers. It has no write access and cannot restart anything.
+
+Findings surface as the Prometheus metric
+`diun_image_update_available{provider,image}`, which
+`prometheus/rules/alerts.yml` turns into a notification through the same path
+as every other alert. One alert pipeline, one place to silence.
+
+Diun watches *registries*, not GitHub releases. That is the more reliable
+signal here: several of these projects tag releases inconsistently, but all of
+them have to push an image.
+
+### Why it is not Watchtower
+
+Watchtower was used before, and the reason it was replaced is worth writing
+down because the old setup looked correct and was not:
 
 - **Watchtower operates on containers, Swarm reconciles from service
   specs.** Every service in `docker-stack.yml` is digest-pinned in its
@@ -4168,23 +4232,23 @@ the old setup looked correct and was not:
   *container* labels, and the task containers carried only
   `com.docker.stack.namespace`. So the `enable=false` on Traefik,
   Authentik, Postgres, Redis and the socket proxy protected nothing.
-  This README previously claimed otherwise.
-- It genuinely worked for the six standalone containers in
-  `docker-compose.download.yml` / `.plex.yml`, which are real
+- It genuinely worked for the standalone containers in
+  `docker-compose.download.yml` and `docker-compose.plex.yml`, which are real
   containers rather than Swarm tasks.
 
-Diun avoids all of it by having a **Swarm provider** that reads services
-directly, plus a Docker provider for the standalone containers. It gets
-no write access and cannot restart anything.
+The night shift updates Swarm services by changing the service spec, which is
+the only update Swarm honors. It passes `image:tag@digest` so the new digest
+stays recorded and the next run can compare against it.
 
-Findings surface as the Prometheus metric
-`diun_image_update_available{provider,image}`, which
-`prometheus/rules/alerts.yml` turns into a notification through the same
-path as every other alert. One alert pipeline, one place to silence.
+### Pitfalls
 
-Diun watches *registries*, not GitHub releases. That is the more
-reliable signal here: several of these projects tag releases
-inconsistently, but all of them have to push an image.
+- Never run a plain `./scripts/deploy.sh stack` just to change one service. It
+  rebuilds the PinePods image from source, which takes ten minutes or more with
+  a cold build cache.
+- `docker service update` can exit 0 after a rollback. The scripts check the
+  update status, so check it too if you update by hand.
+- After any Traefik restart, force-restart cloudflared:
+  `docker service update --force mediastack_cloudflared`.
 
 ## Multi-node placement and checks
 
