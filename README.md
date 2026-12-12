@@ -1550,7 +1550,7 @@ ClamAV checks files after they land. `antivirus-exporter` waits two
 minutes for a file to settle, streams files up to 4000 MiB to `clamd`, and
 rescans unchanged files every 30 days. Work is bounded to 25 files or
 50 seconds per cycle so a large initial backlog cannot make health metrics disappear.
-Known audio/video formats over
+Known audio/video formats and `.bin` firmware dumps over
 that limit are ignored rather than consuming hours of I/O for little
 benefit; Prometheus warns about oversized archives, documents, and other
 unexpected file types so they do not disappear silently.

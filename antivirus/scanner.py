@@ -28,9 +28,12 @@ STATE_DB = os.environ.get("STATE_DB", "/state/scanner.db")
 FORCE_RESCAN_FILE = Path(
     os.environ.get("FORCE_RESCAN_FILE", "/state/rescan.request")
 )
+# Firmware and disk dumps (.bin) are here too: the ones kept are multi-gigabyte
+# hardware backups, past what clamd can scan, and not worth an alert each.
 EXPECTED_LARGE_MEDIA = {
     ".aac",
     ".avi",
+    ".bin",
     ".flac",
     ".m2ts",
     ".m4a",
