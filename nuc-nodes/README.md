@@ -38,7 +38,7 @@ Per-host settings live in `ansible/inventory.ini` (git-ignored). `ansible/invent
 
 | File | What it is |
 |---|---|
-| `docker-compose.crafty.yml` | Crafty Controller for managing Minecraft servers. Needs `COMMON_CRAFTY_HOST_IP` in a `.env` beside it on the node. |
+| `docker-compose.crafty.yml` | Crafty Controller for managing Minecraft servers. Needs `COMMON_CRAFTY_HOST_IP` (the node's LAN address) in a `.env` beside it on the node, or `docker compose up` refuses to start. The router side needs the matching `MC_HOST`, see `scripts/README.md`. |
 
 ## Deploying a standalone compose file
 

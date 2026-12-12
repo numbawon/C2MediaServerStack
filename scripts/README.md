@@ -488,7 +488,29 @@ the Ansible inventory, not on the node.
 after the router reboots.
 
 **Router:** `router/minecraft-port-toggle.sh open|close <port> <protocol>` runs
-on the router, triggered by the Minecraft watcher. It only allows listed ports.
+on the router, triggered by the Minecraft watcher. It only allows listed ports,
+and it can only forward to one host: the Minecraft machine.
+
+That host is not in the repo. It is read from a file beside the script on the
+router:
+
+```
+# /jffs/scripts/minecraft-port-toggle.conf  (on the router, never in git)
+MC_HOST=192.168.1.5
+```
+
+Copy `router/minecraft-port-toggle.conf.example` and put your Minecraft host's
+LAN address in it. With no conf file, or a value that is not an IPv4 address,
+the script refuses to do anything. So create the conf **before** you copy a new
+`minecraft-port-toggle.sh` onto the router, or opening a game port will fail
+until you add it.
+
+**Minecraft node:** `nuc-nodes/C2-Swarm-02/docker-compose.crafty.yml` binds
+Crafty's ports to the node's LAN address, taken from `COMMON_CRAFTY_HOST_IP`.
+The node has no checkout of this repo, so put that one line in a `.env` beside
+the compose file on the node (for example `~/.env`) before running
+`docker compose up -d`. Without it, compose stops with a clear message rather
+than listening on every interface. Use the same address as `MC_HOST` above.
 
 ---
 
