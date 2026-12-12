@@ -1616,6 +1616,88 @@ The photos that already existed are a separate thing: they stay in
 Library (`/external/pictures` inside the container). Nothing is moved
 into Immich's store, and a delete in the Immich UI cannot reach them.
 
+## Usage
+
+Everyday operation, run from the repo folder on the manager. This section is the short path. The sections after it explain each part in depth, and `scripts/README.md` documents every script.
+
+### Check that everything is healthy
+
+```
+./scripts/status.sh
+```
+
+One read-only pass over nodes, services, containers, timers, backups and open alerts. It exits 0 when all is well and 1 when something needs a look. The Grafana dashboards and phone alerts cover the same ground continuously.
+
+### Change something and deploy it
+
+Edit the compose file or config, then deploy through the wrapper, never `docker stack deploy` by hand. The wrapper loads `.env` first, which `docker stack deploy` does not do.
+
+```
+./scripts/deploy.sh stack       # the core Swarm stack
+./scripts/deploy.sh dns         # Pi-hole
+./scripts/deploy.sh ai          # Ollama and Open WebUI
+./scripts/deploy.sh configured  # everything listed in COMMON_DEPLOYMENT_COMPONENTS, in order
+```
+
+The other targets (`download`, `plex`, `tdarr`, `audiomuse`, `ids`, `i2p`, `home`, `comfyui`, `recovery`) are listed at the top of `scripts/deploy.sh`.
+
+- A stack deploy restarts only the services whose definition changed. A changed file that is bind-mounted into a service does not count as a change, so restart that service by hand: `docker service update --force mediastack_<name>`.
+- After any Traefik restart, force-restart cloudflared so the tunnel reconnects: `docker service update --force mediastack_cloudflared`.
+- Your own additions go in the git-ignored `docker-stack.local.yml` and `traefik/dynamic/local.yml` (see "Local-only additions").
+
+### Look at a service
+
+```
+docker service ls                               # every service and its replica count
+docker service ps mediastack_<name>             # where it runs and why it restarted
+docker service logs -f mediastack_<name>        # follow its log
+```
+
+Standalone containers (Pi-hole, Plex, the download stack) use plain `docker logs -f <name>`. Logs from everything are also searchable in Grafana under Explore, with the Loki datasource.
+
+### Update
+
+Diun reports newer images, and the weekly night shift applies them with a check and rollback (see "Updates"). To run it yourself:
+
+```
+./scripts/night-shift.sh -WhatIf    # show what would update, change nothing
+./scripts/night-shift.sh            # what the weekly timer runs
+```
+
+Traefik, Authentik, the databases and Pi-hole are never updated automatically. Read their release notes and update them by hand.
+
+### Back up and restore
+
+Backups run on timers (daily local, daily off-site, weekly verification). To bring something back:
+
+```
+./scripts/restore.sh list                  # local backups
+./scripts/restore.sh app <name>            # show the plan for one app
+./scripts/restore.sh app <name> --apply    # restore it in place
+./scripts/restore.sh db <name> --apply     # load a database dump
+```
+
+Nothing changes without `--apply`, which also asks you to type the name.
+
+### Secrets and sanity checks
+
+```
+./scripts/init-secrets.sh --check    # which secrets exist, changes nothing
+./scripts/swarm-preflight.sh         # safe to deploy on a multi-node cluster?
+./scripts/check-swarm-zombies.sh     # run after any --force update
+./scripts/check-repository-privacy.sh   # before a commit: nothing private in tracked files
+```
+
+### Where to go next
+
+| You want to | Read |
+|---|---|
+| Understand how the pieces fit | "Architecture" and "Why the stack is split across compose files" |
+| Know who can reach which app | "Who can reach what: the access tiers" |
+| Add a new app | "Local-only additions" and the existing services in `docker-stack.yml` |
+| Fix something that broke | "Monitoring & logs" and "Alerting" |
+| Run a specific script | `scripts/README.md` |
+
 ## Local AI (Ollama + Open WebUI)
 
 `docker-compose.ai.yml`, deployed with `./scripts/deploy.sh ai`. Reachable
@@ -4596,3 +4678,7 @@ them. `docker service update --force` looks like the likely trigger.
 Worth running any time an app's behavior doesn't match what its config
 says it should be doing, and worth making a habit of after any
 `--force` update specifically.
+
+## License
+
+MIT. See [LICENSE](LICENSE). The apps this stack runs are separate projects and keep their own licenses.
