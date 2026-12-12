@@ -2126,7 +2126,9 @@ services:
         - "traefik.enable=true"
         - "traefik.http.routers.zork-landing.rule=Host(`zork.${COMMON_DOMAIN}`)"
         - "traefik.http.routers.zork-landing.entrypoints=web,websecure"
-        # Explicit and deliberately the lowest of the four zork routers.
+        # Explicit and deliberately the lowest of the four zork routers, but
+        # above 1: a catch-all (Traefik file config) sits at priority 1, and
+        # on a tie it won, so the landing page showed that catch-all's 404.
         # Traefik's default (rule length) is NOT reliably "shorter rule
         # loses": this bare Host rule computed to priority 25, which beat
         # zork-1's 10 and zork-2's 20 -- nginx has nothing at /i or /ii,
@@ -2134,7 +2136,7 @@ services:
         # their backend. Confirmed via Traefik's own /api/http/routers,
         # not assumed. Fixed by giving every router here an explicit,
         # verified priority instead of trusting any of them by default.
-        - "traefik.http.routers.zork-landing.priority=1"
+        - "traefik.http.routers.zork-landing.priority=5"
         - "traefik.http.routers.zork-landing.middlewares=authentik@file"
         - "traefik.http.services.zork-landing.loadbalancer.server.port=80"
 
