@@ -9,7 +9,7 @@
 # where the image confines its writes (HERMES_WRITE_SAFE_ROOT=/opt/data).
 # No Docker socket, no host paths, no media. Widen this only on purpose.
 #
-# The model is `hermes3-64k`, created in Ollama with num_ctx raised to
+# The model is `qwen3.5-64k`, created in Ollama with num_ctx raised to
 # 65536: Hermes refuses to start under 64k for tool use. Size Ollama's
 # KV-cache settings for the installed GPU.
 #

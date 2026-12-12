@@ -22,9 +22,8 @@ you learn about something late.
 
 BACKEND
 
-Defaults to the local Ollama on 127.0.0.1:11434 with hermes3:8b, Nous
-Research's Hermes 3 running on this machine's GPU, so nothing leaves the
-network. The endpoint is an ordinary OpenAI-compatible /chat/completions, so
+Defaults to the local Ollama on 127.0.0.1:11434 with qwen3.5:4b, running on
+this machine's GPU, so nothing leaves the network. The endpoint is an ordinary OpenAI-compatible /chat/completions, so
 pointing AI_DIGEST_BASE_URL at any hosted provider plus AI_DIGEST_API_KEY_FILE
 is a config change rather than a code change. Note that doing so sends podcast
 names, alert text and hostnames to that provider.
@@ -40,7 +39,8 @@ import urllib.request
 
 TEXTFILE_VOLUME = "node_exporter_textfile"
 BASE_URL = os.environ.get("AI_DIGEST_BASE_URL", "http://127.0.0.1:11434/v1")
-MODEL = os.environ.get("AI_DIGEST_MODEL", "hermes3:8b-llama3.1-q4_K_M")
+MODEL = os.environ.get("AI_DIGEST_MODEL", "qwen3.5:4b")
+REASONING = os.environ.get("AI_DIGEST_REASONING", "none")
 KEY_FILE = os.environ.get("AI_DIGEST_API_KEY_FILE", "")
 TIMEOUT = int(os.environ.get("AI_DIGEST_TIMEOUT", "240"))
 NTFY_TOPIC = os.environ.get("NTFY_TOPIC", "alerts")
@@ -194,6 +194,11 @@ def ask_model(findings, alerts, chronic):
         "max_tokens": 400,
         "stream": False,
     }
+    # Local reasoning models (qwen3.5) would spend the whole 400 token budget
+    # thinking and return an empty digest. Set AI_DIGEST_REASONING= (empty) when
+    # pointing at a provider that rejects the field.
+    if REASONING:
+        body["reasoning_effort"] = REASONING
     headers = {"Content-Type": "application/json"}
     if KEY_FILE and os.path.exists(KEY_FILE):
         with open(KEY_FILE) as fh:

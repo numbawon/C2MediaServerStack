@@ -414,7 +414,7 @@ systemctl list-timers 'mediastack-*'            # when each last ran
 
 Useful settings (environment variables):
 
-- `ai-digest.py`: `AI_DIGEST_MODEL`, `AI_DIGEST_BASE_URL`,
+- `ai-digest.py`: `AI_DIGEST_MODEL`, `AI_DIGEST_REASONING`, `AI_DIGEST_BASE_URL`,
   `AI_DIGEST_ALWAYS_PUSH=1`. Pointing it at an online AI service sends your
   alert text and hostnames to that service.
 - `trim-runaway-logs.sh`: `EVE_MAX`, `ACCESS_MAX` (size limits in bytes).

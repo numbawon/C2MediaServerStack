@@ -153,7 +153,7 @@ networks:
     external: true
     name: mediastack_music   # created by the swarm stack, shared with navidrome
   # Ollama's private bridge from docker-compose.ai.yml, for Instant Playlist
-  # and AI playlist naming (AI_MODEL_PROVIDER=OLLAMA, qwen3:4b). Flask runs
+  # and AI playlist naming (AI_MODEL_PROVIDER=OLLAMA, qwen3.5:4b). Flask runs
   # the chat, the worker names clustered playlists.
   ai:
     external: true

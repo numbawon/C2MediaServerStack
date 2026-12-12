@@ -1812,11 +1812,11 @@ and `base_url: http://ollama:11434/v1`. Two things have to be true or it
 will not answer:
 
 - **A 64k context.** Hermes refuses anything smaller for tool use and
-  Ollama's default is 2048, so `hermes3-64k` exists: a one-line Modelfile
-  over the `hermes3:8b` that was already pulled, with `num_ctx 65536`.
-  Nous's own model, and it reports tool support.
-- **No thinking mode.** Hermes asks for it by default and Ollama answers
-  `400: does not support thinking`. `agent.reasoning_effort: "none"`.
+  Ollama's default is 2048, so `qwen3.5-64k` exists: a two-line Modelfile
+  over `qwen3.5:4b`, with `num_ctx 65536`. It reports tool support, and at
+  64k it fits mostly on an 8 GB card where the old 8B model did not.
+- **Thinking off.** `agent.reasoning_effort: "none"` keeps replies short and
+  quick; the model can think, but Hermes does not ask it to.
 
 Expect it to be slow whenever Tdarr or AudioMuse hold the card: the
 64k cache does not fit beside them, so layers spill to the CPU. With
@@ -2563,7 +2563,7 @@ rebuild must set them again in its Settings page):
 
 | Setting | Value | Why |
 |---|---|---|
-| `AI_MODEL_PROVIDER` / `OLLAMA_SERVER_URL` / `OLLAMA_MODEL_NAME` | `OLLAMA`, `http://ollama:11434/api/generate`, `qwen3:4b` | Instant Playlist and playlist naming. Flask and worker sit on Ollama's private `ai` bridge. Choose a model sized for available VRAM |
+| `AI_MODEL_PROVIDER` / `OLLAMA_SERVER_URL` / `OLLAMA_MODEL_NAME` | `OLLAMA`, `http://ollama:11434/api/generate`, `qwen3.5:4b` | Instant Playlist and playlist naming. Flask and worker sit on Ollama's private `ai` bridge. Choose a model sized for available VRAM |
 | `PER_SONG_MODEL_RELOAD` | `False` | Avoids needless model reloads when models fit available VRAM |
 | `LYRICS_API_1_URL_TEMPLATE` | `https://lrclib.net/api/get` | Lyrics from LRCLIB (artist + title lookups); Whisper only transcribes what it does not know |
 | `API_TOKEN` | in `secrets/audiomuse-api-token.txt` | The token the Navidrome plugin sends |
@@ -4365,12 +4365,11 @@ Set `AI_DIGEST_ALWAYS_PUSH=1` to force one, which is how to test it.
 ### Model backend
 
 Defaults to the local Ollama on `127.0.0.1:11434` using
-`hermes3:8b-llama3.1-q4_K_M`, Nous Research's Hermes 3 on this machine's
-GPU. Nothing leaves the network.
+`qwen3.5:4b` on this machine's GPU. Nothing leaves the network.
 
 Nous' **Hermes Agent** is a desktop application rather than a server API, so
 there is nothing there for a headless nightly job to call. The local
-`hermes3:8b` is the same model family and is already installed. If a larger
+`qwen3.5:4b` is already installed. If a larger
 hosted model is ever wanted, the endpoint is an ordinary OpenAI-compatible
 `/chat/completions`:
 
