@@ -143,7 +143,7 @@ services:
     environment:
       - TZ=${COMMON_TZ}
       - PRIMARY=http://${COMMON_LAN_IP}:8053|
-      - REPLICAS=http://192.168.50.9:80|
+      - REPLICAS=http://${COMMON_PIHOLE_REPLICA_IP:?set COMMON_PIHOLE_REPLICA_IP in .env}:80|
       - CRON=*/30 * * * *
       - FULL_SYNC=false
       - RUN_GRAVITY=true

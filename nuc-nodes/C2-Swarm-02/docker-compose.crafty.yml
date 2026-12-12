@@ -30,9 +30,11 @@
 # + minecraft-router-relay + router/minecraft-port-toggle.sh), which
 # mirrors this exact same set of ports/protocols on its own allow-list.
 #
+# Needs COMMON_CRAFTY_HOST_IP (this node's LAN address) in a .env beside this file;
+# it is the address the web panel and game ports bind to, never 0.0.0.0.
 # Deploy:
 #   docker compose -f docker-compose.crafty.yml up -d
-# First login: https://192.168.50.8:8443 (LAN, still works directly) or
+# First login: https://<COMMON_CRAFTY_HOST_IP>:8443 (LAN, still works directly) or
 # https://crafty.<domain> (Traefik + Authentik, Admin-only -- see
 # traefik/dynamic/dynamic.yml's crafty router/service/serversTransport;
 # insecureSkipVerify there is what lets Traefik accept this self-signed
@@ -56,11 +58,11 @@ services:
     environment:
       - TZ=America/Los_Angeles
     ports:
-      - "192.168.50.8:8443:8443"   # web panel (HTTPS, self-signed)
-      - "192.168.50.8:8123:8123"   # dynmap, if a server enables it
-      - "192.168.50.8:19132:19132/udp"  # Bedrock
-      - "192.168.50.8:5520:5520/udp"    # Hytale
-      - "192.168.50.8:25565-25580:25565-25580"
+      - "${COMMON_CRAFTY_HOST_IP:?set COMMON_CRAFTY_HOST_IP in .env}:8443:8443"   # web panel (HTTPS, self-signed)
+      - "${COMMON_CRAFTY_HOST_IP:?set COMMON_CRAFTY_HOST_IP in .env}:8123:8123"   # dynmap, if a server enables it
+      - "${COMMON_CRAFTY_HOST_IP:?set COMMON_CRAFTY_HOST_IP in .env}:19132:19132/udp"  # Bedrock
+      - "${COMMON_CRAFTY_HOST_IP:?set COMMON_CRAFTY_HOST_IP in .env}:5520:5520/udp"    # Hytale
+      - "${COMMON_CRAFTY_HOST_IP:?set COMMON_CRAFTY_HOST_IP in .env}:25565-25580:25565-25580"
     volumes:
       # Local to this node -- worlds and Crafty's own state, not shared
       # with anything else. Wiring into the repo's backup scripts is a

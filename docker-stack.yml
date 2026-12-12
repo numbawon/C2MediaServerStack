@@ -535,6 +535,8 @@ services:
       - COMMON_LAN_SUBNET=${COMMON_LAN_SUBNET}
       - COMMON_EDGE_SUBNET=${COMMON_EDGE_SUBNET}
       - COMMON_DOCKER_GWBRIDGE_GATEWAY=${COMMON_DOCKER_GWBRIDGE_GATEWAY}
+      # Same trap again: dynamic.yml's pihole2 backend is {{ env "COMMON_PIHOLE_REPLICA_IP" }}.
+      - COMMON_PIHOLE_REPLICA_IP=${COMMON_PIHOLE_REPLICA_IP}
       # lego (the ACME library Traefik embeds) accepts a _FILE suffix on
       # any of its provider variables and reads the value out of the file,
       # so the Cloudflare token stays a Docker secret instead of sitting

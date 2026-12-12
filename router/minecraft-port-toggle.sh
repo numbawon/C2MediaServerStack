@@ -10,19 +10,31 @@
 #
 # Deliberately narrow: a fixed, explicit allow-list of (protocol, port)
 # families below, one per game server type actually in use, and the
-# destination is hardcoded to the one host Crafty runs on. This can never
+# destination is fixed to the one host Crafty runs on (set in a file on the router, not in this repo). This can never
 # be used to forward some other port or protocol, or forward to some
 # other machine, even if the forced-command restriction were ever
 # bypassed some other way. Add a new game type by adding one line to
 # is_allowed(), not by widening an existing range.
 set -eu
 
-MC_HOST="192.168.50.8"
+# The one destination host lives in a file beside this script on the router,
+# not in the repo: minecraft-port-toggle.conf containing  MC_HOST=<ip>  (see
+# minecraft-port-toggle.conf.example). It is still fixed per router, so the
+# "can only forward to Crafty's host" guarantee below is unchanged. With no
+# file, or an empty MC_HOST, the script refuses to do anything.
 LOG=/jffs/scripts/minecraft-port-toggle.log
+CONF="$(dirname "$0")/minecraft-port-toggle.conf"
+MC_HOST=""
+# shellcheck disable=SC1090
+[ -r "$CONF" ] && . "$CONF"
 
 log() {
   echo "$(date '+%Y-%m-%d %H:%M:%S')	$*" >> "$LOG"
 }
+
+case "$MC_HOST" in
+  *[!0-9.]*|"") log "refused: no valid MC_HOST in $CONF"; exit 1;;
+esac
 
 # Exit 0 (allowed) or 1 (not allowed). No output either way -- callers
 # check $?, not stdout.

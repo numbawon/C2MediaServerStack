@@ -524,7 +524,7 @@ http:
     pihole2:
       loadBalancer:
         servers:
-          - url: "http://192.168.50.9:80"
+          - url: 'http://{{ env "COMMON_PIHOLE_REPLICA_IP" }}:80'
 
     # Hermes publishes both ports on the docker_gwbridge gateway (see
     # docker-compose.hermes.yml), so Traefik reaches it without Hermes

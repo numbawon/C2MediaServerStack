@@ -1,0 +1,4 @@
+# Copy to minecraft-port-toggle.conf beside minecraft-port-toggle.sh on the
+# router (not in git). The one host the script may ever forward to: the LAN
+# address of the machine running Crafty Controller.
+MC_HOST=192.168.1.5

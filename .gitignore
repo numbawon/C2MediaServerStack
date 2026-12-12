@@ -67,3 +67,4 @@ traefik/dynamic/local.yml
 # Key material and dependency folders that should never be tracked
 *.pem
 node_modules/
+router/minecraft-port-toggle.conf
