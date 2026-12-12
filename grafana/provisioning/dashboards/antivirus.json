@@ -230,7 +230,7 @@
       "type": "stat",
       "title": "Oversized review",
       "id": 5,
-      "description": "Non-media files over 100 MiB. These are not streamed automatically and need manual review.",
+      "description": "Non-media files over about 4 GB, more than clamd can scan. These are not streamed automatically and need manual review.",
       "gridPos": {
         "x": 12,
         "y": 1,

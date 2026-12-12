@@ -20,6 +20,9 @@ MAX_SCANS_PER_CYCLE = int(os.environ.get("MAX_SCANS_PER_CYCLE", "25"))
 MAX_CYCLE_SECONDS = int(os.environ.get("MAX_CYCLE_SECONDS", "50"))
 RESCAN_AFTER = int(os.environ.get("RESCAN_AFTER", str(30 * 24 * 60 * 60)))
 CLAMD_TIMEOUT = int(os.environ.get("CLAMD_TIMEOUT", "10"))
+# clamd answers an INSTREAM only after it has read and scanned the whole file,
+# so a multi-gigabyte archive needs far longer than a PING does.
+SCAN_TIMEOUT = int(os.environ.get("SCAN_TIMEOUT", "900"))
 PORT = int(os.environ.get("PORT", "9102"))
 STATE_DB = os.environ.get("STATE_DB", "/state/scanner.db")
 FORCE_RESCAN_FILE = Path(
@@ -95,7 +98,7 @@ class ClamdClient:
             return self._response(sock)
 
     def scan(self, path):
-        with socket.create_connection(self.address, timeout=self.timeout) as sock:
+        with socket.create_connection(self.address, timeout=SCAN_TIMEOUT) as sock:
             sock.sendall(b"zINSTREAM\0")
             with path.open("rb") as source:
                 while chunk := source.read(1024 * 1024):

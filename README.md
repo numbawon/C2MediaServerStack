@@ -1547,7 +1547,7 @@ file manager are intentionally outside automatic scanning.
 
 ClamAV complements Suricata: Suricata inspects network traffic, while
 ClamAV checks files after they land. `antivirus-exporter` waits two
-minutes for a file to settle, streams files up to 100 MiB to `clamd`, and
+minutes for a file to settle, streams files up to 4000 MiB to `clamd`, and
 rescans unchanged files every 30 days. Work is bounded to 25 files or
 50 seconds per cycle so a large initial backlog cannot make health metrics disappear.
 Known audio/video formats over

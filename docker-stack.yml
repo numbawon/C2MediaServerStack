@@ -1756,6 +1756,13 @@ services:
     image: clamav/clamav:stable
     cap_drop: [ALL]
     cap_add: [CHOWN, SETGID, SETUID, DAC_OVERRIDE, FOWNER]
+    environment:
+      # clamd's own limits must match the scanner's MAX_FILE_BYTES below, or it
+      # silently skips a file over MaxFileSize and reports it clean. 4000 MiB
+      # is just under clamd's 4 GB ceiling for all three.
+      - CLAMD_CONF_StreamMaxLength=4194304000
+      - CLAMD_CONF_MaxFileSize=4194304000
+      - CLAMD_CONF_MaxScanSize=4194304000
     volumes:
       - clamav_db:/var/lib/clamav
     networks:
@@ -1784,7 +1791,7 @@ services:
       - SCAN_ROOTS=uploads=/scan/uploads,completed=/scan/completed
       - SCAN_INTERVAL=60
       - MIN_FILE_AGE=120
-      - MAX_FILE_BYTES=104857600
+      - MAX_FILE_BYTES=4194304000
       - MAX_SCANS_PER_CYCLE=25
       - MAX_CYCLE_SECONDS=50
       - CLAMD_TIMEOUT=10
