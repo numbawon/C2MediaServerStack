@@ -8,6 +8,18 @@
 # entrypoint, so every secure route passes through it. Out of the box it
 # changes nothing. Make it a chain of your own middlewares to run them on
 # every route (for example a custom error page for a down app).
+#
+# If you add a catch-all router (for example one that answers PathPrefix(`/`)
+# with a custom "nothing here" page), give it priority 1 and make sure every
+# real router has an explicit priority ABOVE 1. On a tie the catch-all wins,
+# and the app behind the tied router shows the catch-all's page instead of
+# itself. Do not trust Traefik's default priority either: it is computed from
+# rule length and can tie or even beat a router you meant to rank higher. In
+# docker-stack.yml set `traefik.http.routers.<name>.priority=<n>` on any
+# router whose rule is a bare Host(...). To audit a running Traefik:
+#   docker exec <traefik container> wget -qO- \
+#     'http://localhost:8080/api/http/routers?per_page=2000'
+# and look for routers whose "priority" is 1 or lower.
 http:
   middlewares:
     edge-hook:
