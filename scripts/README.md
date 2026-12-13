@@ -358,6 +358,32 @@ long as the browser session, so re-copy it when the script reports a 403. Files 
 to `DIFM_STAGING_DIR`, default `<COMMON_MEDIA>/difm-staging`. Review them there
 before moving anything into the library.
 
+#### Reviewing and promoting what it grabbed
+Nothing moves from staging into the library on its own. `difm-review.py` does that
+in steps you control:
+
+```bash
+./scripts/difm-review.py plan             # writes review.tsv, looks up albums
+# edit <staging>/review.tsv: set keep to n for tracks you do not want
+./scripts/difm-review.py promote          # dry run, shows what would move
+./scripts/difm-review.py promote --apply  # tag and move the keepers
+./scripts/difm-review.py purge --apply    # delete the tracks marked n
+```
+
+DI.FM supplies no album, so the grabber tags each file with a placeholder album,
+"DI.FM <channel>". `plan` asks MusicBrainz for a real album, one request a second,
+so about 10 minutes for 500 tracks. It accepts a result only when MusicBrainz scores
+it 95 or better, the release is Official and the artist matches. Expect only a
+minority to match, since many tracks are singles and DJ edits MusicBrainz does not
+list. A remix can match the original's album, and some matches are DJ-mix
+compilations, so read the album column before you promote. Blank or fix any album
+you do not like. Tracks with no match keep the placeholder.
+
+Run `plan` again after new grabs. It keeps your earlier keep and album edits and
+only looks up new files, and it retries any marked `lookup-failed`. Keepers go to
+`DIFM_MUSIC_DIR`, default `<COMMON_MEDIA>/Music/DI.FM/<Channel>/`. Start a Navidrome
+scan afterwards. `promote` and `purge` are dry runs unless you pass `--apply`.
+
 #### Keeping the token fresh from your browser
 Instead of copying `audio_token` by hand, a userscript can send it for you.
 `difm-token.user.js` runs in your logged-in browser on di.fm, spots the token the
