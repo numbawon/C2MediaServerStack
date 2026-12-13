@@ -1,0 +1,15 @@
+[Unit]
+Description=Grab new DI.FM tracks nightly
+
+[Timer]
+# 03:10: after the 02:00 local backup and clear of the 04:00 to 04:30
+# backup and night-shift window.
+#
+# The API only returns the handful of tracks a channel has queued next, so
+# one run yields a few tracks per channel. Nightly is deliberately gentle.
+OnCalendar=*-*-* 03:10:00
+Persistent=true
+RandomizedDelaySec=10m
+
+[Install]
+WantedBy=timers.target

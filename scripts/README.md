@@ -345,6 +345,12 @@ skipped on later runs. Check the service's terms before using it.
 ./scripts/difm-grab.py --max 20 trance        # grab up to 20 new tracks
 ```
 
+The `difm-grab` timer runs it nightly at 03:10 over the channels in `DIFM_CHANNELS`
+(space-separated keys, for example `trance deephouse`). A run only gets what each
+channel has queued next, a few tracks each. If every channel is refused the unit
+shows as failed, which means the token expired. `./scripts/install-units.sh difm-grab`
+installs it, and a plain `install-units.sh` skips it until both settings exist.
+
 Set `DIFM_AUDIO_TOKEN` in `.env`: the `audio_token` your logged-in browser sends to
 `api.audioaddict.com` (dev tools, Network tab, filter `audioaddict`). It lasts as
 long as the browser session, so re-copy it when the script reports a 403. Files go

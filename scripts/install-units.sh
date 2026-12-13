@@ -49,6 +49,7 @@ if [ "${#names[@]}" -eq 0 ]; then
     name="$(basename "$t" .timer)"
     case "$name" in
       *-bridge-*) [ -n "${COMMON_BRIDGE_HOST:-}" ] || { echo "skip: $name (no COMMON_BRIDGE_HOST)"; continue; } ;;
+      *-difm-grab) { [ -n "${DIFM_AUDIO_TOKEN:-}${DIFM_SESSION_KEY:-}" ] && [ -n "${DIFM_CHANNELS:-}" ]; } || { echo "skip: $name (no DIFM_AUDIO_TOKEN or DIFM_CHANNELS)"; continue; } ;;
       *-router-*) [ -n "${COMMON_LAN_ROUTER:-}" ] || { echo "skip: $name (no COMMON_LAN_ROUTER)"; continue; } ;;
     esac
     names+=("$name")

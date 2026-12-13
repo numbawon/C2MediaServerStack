@@ -1,0 +1,18 @@
+# Grabs the next few tracks from the DI.FM channels listed in DIFM_CHANNELS
+# into the staging folder. See scripts/difm-grab.py and scripts/README.md.
+#
+# Fails (and shows as failed in systemctl) when every channel is refused,
+# which means the audio_token in .env has expired and needs re-copying from
+# the browser.
+#
+# Replace youruser with your actual repo path before installing.
+[Unit]
+Description=mediastack DI.FM track grabber
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=/home/youruser/C2MediaServerStack
+ExecStart=/usr/bin/python3 /home/youruser/C2MediaServerStack/scripts/difm-grab.py --max 100
+TimeoutStartSec=1h

@@ -17,12 +17,15 @@ Usage
     difm-grab.py --probe trance            # check the key and show what the API returns
     difm-grab.py trance deephouse          # grab upcoming tracks from these channels
     difm-grab.py --max 20 trance           # stop after 20 new files
+    difm-grab.py --max 100                 # channels from DIFM_CHANNELS (what the nightly timer runs)
 
 Config (environment, normally from the stack .env)
     DIFM_AUDIO_TOKEN  the audio_token your logged-in browser sends to
                       api.audioaddict.com (dev tools, Network tab, query string).
                       Required. DIFM_SESSION_KEY is accepted as the same value.
                       It expires with the browser session, so re-copy it on a 403.
+    DIFM_CHANNELS     space-separated channel keys used when none are given on the
+                      command line, for example "trance deephouse". Optional.
     DIFM_STAGING_DIR  where files go. Default: <COMMON_MEDIA>/difm-staging
     DIFM_NETWORK      AudioAddict network slug. Default: di
 
@@ -146,8 +149,10 @@ def main():
             print(f"  {t.get('display_artist')} - {t.get('display_title')}  audio={'yes' if asset_url(t) else 'no'}")
         return 0
 
-    if not args.channel:
-        ap.error("give at least one channel, or --list-channels")
+    wanted = args.channel or os.environ.get("DIFM_CHANNELS", "").split()
+    if not wanted:
+        print("no channels given and DIFM_CHANNELS is empty, nothing to do")
+        return 0
 
     base = os.environ.get("DIFM_STAGING_DIR") or str(
         Path(os.environ.get("COMMON_MEDIA", ".")) / "difm-staging"
@@ -158,7 +163,8 @@ def main():
     seen = set(json.loads(state_file.read_text())) if state_file.exists() else set()
 
     got = 0
-    for ck in args.channel:
+    denied = 0
+    for ck in wanted:
         c = chans.get(ck)
         if not c:
             print(f"skip {ck}: no such channel")
@@ -167,6 +173,7 @@ def main():
             tracks = upcoming(net, c, key)
         except urllib.error.HTTPError as e:
             print(f"skip {ck}: API said HTTP {e.code}")
+            denied += e.code in (401, 403)
             continue
         for t in tracks:
             if args.max and got >= args.max:
@@ -193,6 +200,9 @@ def main():
             print(f"got  {c['name']}: {name}")
             time.sleep(PAUSE)
     print(f"{got} new files in {out}")
+    if denied == len(wanted):
+        print("every channel was refused: the audio_token has probably expired, re-copy it into .env")
+        return 1
     return 0
 
 

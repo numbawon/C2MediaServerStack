@@ -32,6 +32,7 @@ The files say `/home/youruser/C2MediaServerStack` and `User=youruser`. Do not co
 | `trim-logs` | Hourly | Trims runaway log files (Suricata, Traefik access log) |
 | `vpn-watchdog` | After boot, repeating | Checks the VPN's public IP |
 | `authentik-watchdog` | After boot, repeating | Exports Authentik account state as metrics (`scripts/authentik-watchdog.py`) |
+| `difm-grab` | Daily 03:10 | Grabs new DI.FM tracks into the staging folder (needs `DIFM_AUDIO_TOKEN` and `DIFM_CHANNELS`) |
 | `lidarr-filer` | After boot, repeating | Files Lidarr downloads by category |
 | `conversions-exporter` | After boot, repeating | Tdarr and GPU metrics |
 | `prowlarr-metrics` | After boot, repeating | Indexer outcome metrics |
