@@ -358,6 +358,24 @@ long as the browser session, so re-copy it when the script reports a 403. Files 
 to `DIFM_STAGING_DIR`, default `<COMMON_MEDIA>/difm-staging`. Review them there
 before moving anything into the library.
 
+#### Keeping the token fresh from your browser
+Instead of copying `audio_token` by hand, a userscript can send it for you.
+`difm-token.user.js` runs in your logged-in browser on di.fm, spots the token the
+player uses, and posts it to `difm-token-listener.py` on `127.0.0.1`. The listener
+asks the DI.FM API whether the token works and only then rewrites
+`DIFM_AUDIO_TOKEN` in `.env`. The grabber reads `.env` on every run.
+
+1. On the machine with the browser: `./scripts/install-units.sh difm-token`, then
+   `sudo systemctl start mediastack-difm-token`.
+2. In Tampermonkey or Violentmonkey, create a new script and paste in
+   `scripts/difm-token.user.js`.
+3. Open di.fm while logged in. The journal shows `updated DIFM_AUDIO_TOKEN`.
+
+The browser and the repo must be on the same machine, since the listener only
+accepts local connections. To change the port, set `DIFM_TOKEN_PORT` in `.env` and
+`PORT` in the userscript. The token still only refreshes when a di.fm tab is open,
+so the expiry alert stays useful as the backstop.
+
 ### Podcasts (PinePods)
 
 | Script | Fixes | Usage |

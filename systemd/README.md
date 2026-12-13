@@ -49,6 +49,7 @@ The repeat interval is set in each `.timer` file. Open it to see or change it.
 | `mediastack-download-up.service` | Starts the VPN download stack in dependency order. |
 | `mediastack-nvidia-cdi.service` | Regenerates the NVIDIA CDI spec before Docker starts. |
 | `cloudflared-emergency.service` | An SSH tunnel that works even when the Docker stack is down. |
+| `mediastack-difm-token.service` | Local helper (127.0.0.1 only) that keeps `DIFM_AUDIO_TOKEN` in `.env` fresh from your browser. Install with `./scripts/install-units.sh difm-token`, then `sudo systemctl start mediastack-difm-token`. |
 | `ttyd.service` | A web terminal on the docker bridge only, reached through Traefik. |
 
 ## Drop-ins and host config

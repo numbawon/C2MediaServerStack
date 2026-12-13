@@ -1,0 +1,20 @@
+# Local helper that keeps DIFM_AUDIO_TOKEN in .env fresh from your browser.
+# See scripts/difm-token-listener.py and scripts/difm-token.user.js.
+#
+# Listens on 127.0.0.1 only. Replace youruser with your actual repo path before
+# installing. Install with: ./scripts/install-units.sh difm-token
+[Unit]
+Description=mediastack DI.FM token helper
+After=network-online.target
+
+[Service]
+User=youruser
+WorkingDirectory=/home/youruser/C2MediaServerStack
+ExecStart=/usr/bin/python3 /home/youruser/C2MediaServerStack/scripts/difm-token-listener.py
+Restart=on-failure
+RestartSec=10
+NoNewPrivileges=true
+PrivateTmp=false
+
+[Install]
+WantedBy=multi-user.target
