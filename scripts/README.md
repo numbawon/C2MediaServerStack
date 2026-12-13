@@ -333,6 +333,24 @@ Downloads lyrics into small files beside each track. Never edits the audio.
 
 `--workers` and `--pause` control speed. `MUSIC_ROOT` changes the folder.
 
+### difm-grab.py
+Downloads whole tracks from DI.FM channels into a staging folder, tagged with
+artist, title and channel. It uses the same API the web player does, so each file
+is a complete 320 kbps MP3, never a stream recording. Tracks already grabbed are
+skipped on later runs. Check the service's terms before using it.
+
+```bash
+./scripts/difm-grab.py --list-channels        # channel keys
+./scripts/difm-grab.py --probe trance         # check the token, nothing downloaded
+./scripts/difm-grab.py --max 20 trance        # grab up to 20 new tracks
+```
+
+Set `DIFM_AUDIO_TOKEN` in `.env`: the `audio_token` your logged-in browser sends to
+`api.audioaddict.com` (dev tools, Network tab, filter `audioaddict`). It lasts as
+long as the browser session, so re-copy it when the script reports a 403. Files go
+to `DIFM_STAGING_DIR`, default `<COMMON_MEDIA>/difm-staging`. Review them there
+before moving anything into the library.
+
 ### Podcasts (PinePods)
 
 | Script | Fixes | Usage |
