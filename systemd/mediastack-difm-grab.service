@@ -14,5 +14,5 @@ Wants=network-online.target
 [Service]
 Type=oneshot
 WorkingDirectory=/home/youruser/C2MediaServerStack
-ExecStart=/usr/bin/python3 /home/youruser/C2MediaServerStack/scripts/difm-grab.py --max 100
+ExecStart=/usr/bin/python3 /home/youruser/C2MediaServerStack/scripts/difm-grab.py --max 250
 TimeoutStartSec=1h

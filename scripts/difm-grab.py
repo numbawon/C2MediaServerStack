@@ -17,7 +17,7 @@ Usage
     difm-grab.py --probe trance            # check the key and show what the API returns
     difm-grab.py trance deephouse          # grab upcoming tracks from these channels
     difm-grab.py --max 20 trance           # stop after 20 new files
-    difm-grab.py --max 100                 # channels from DIFM_CHANNELS (what the nightly timer runs)
+    difm-grab.py --max 250                 # channels from DIFM_CHANNELS (what the nightly timer runs)
 
 Config (environment, normally from the stack .env)
     DIFM_AUDIO_TOKEN  the audio_token your logged-in browser sends to
