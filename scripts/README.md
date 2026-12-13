@@ -346,7 +346,7 @@ skipped on later runs. Check the service's terms before using it.
 ```
 
 The `difm-grab` timer runs it nightly at 03:10 over the channels in `DIFM_CHANNELS`
-(space-separated keys, for example `trance deephouse`). A run only gets what each
+(space-separated keys in quotes, for example `"trance deephouse"`). A run only gets what each
 channel has queued next, a few tracks each. If every channel is refused the unit
 shows as failed, which means the token expired. `./scripts/install-units.sh difm-grab`
 installs it, and a plain `install-units.sh` skips it until both settings exist.
