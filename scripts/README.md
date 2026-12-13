@@ -348,7 +348,8 @@ skipped on later runs. Check the service's terms before using it.
 The `difm-grab` timer runs it nightly at 03:10 over the channels in `DIFM_CHANNELS`
 (space-separated keys in quotes, for example `"trance deephouse"`). A run only gets what each
 channel has queued next, a few tracks each. If every channel is refused the unit
-shows as failed, which means the token expired. `./scripts/install-units.sh difm-grab`
+shows as failed and your phone gets a "DI.FM grabber token expired" alert, which
+means the token expired. By hand, add `--notify` to get the same alert. `./scripts/install-units.sh difm-grab`
 installs it, and a plain `install-units.sh` skips it until both settings exist.
 
 Set `DIFM_AUDIO_TOKEN` in `.env`: the `audio_token` your logged-in browser sends to

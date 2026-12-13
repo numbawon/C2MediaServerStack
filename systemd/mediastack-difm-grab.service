@@ -3,16 +3,16 @@
 #
 # Fails (and shows as failed in systemctl) when every channel is refused,
 # which means the audio_token in .env has expired and needs re-copying from
-# the browser.
+# the browser. --notify also sends a phone alert through alert-relay.
 #
 # Replace youruser with your actual repo path before installing.
 [Unit]
 Description=mediastack DI.FM track grabber
-After=network-online.target
+After=docker.service network-online.target
 Wants=network-online.target
 
 [Service]
 Type=oneshot
 WorkingDirectory=/home/youruser/C2MediaServerStack
-ExecStart=/usr/bin/python3 /home/youruser/C2MediaServerStack/scripts/difm-grab.py --max 250
+ExecStart=/usr/bin/python3 /home/youruser/C2MediaServerStack/scripts/difm-grab.py --max 250 --notify
 TimeoutStartSec=1h

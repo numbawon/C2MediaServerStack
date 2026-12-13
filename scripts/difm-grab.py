@@ -17,7 +17,7 @@ Usage
     difm-grab.py --probe trance            # check the key and show what the API returns
     difm-grab.py trance deephouse          # grab upcoming tracks from these channels
     difm-grab.py --max 20 trance           # stop after 20 new files
-    difm-grab.py --max 250                 # channels from DIFM_CHANNELS (what the nightly timer runs)
+    difm-grab.py --max 250 --notify        # channels from DIFM_CHANNELS (what the nightly timer runs)
 
 Config (environment, normally from the stack .env)
     DIFM_AUDIO_TOKEN  the audio_token your logged-in browser sends to
@@ -38,6 +38,7 @@ import argparse
 import json
 import os
 import re
+import subprocess
 import sys
 import time
 import urllib.error
@@ -116,6 +117,35 @@ def tag(path, track, chan):
     f.save(path, v2_version=3)
 
 
+def push_token_expired():
+    """Phone alert through alert-relay when the token is refused everywhere.
+
+    Prometheus and alert-relay share an overlay the host cannot attach to, so
+    the POST runs inside the Prometheus container. alert-relay holds the ntfy
+    credential, so none is read or passed here.
+    """
+    payload = json.dumps({"alerts": [{
+        "status": "firing",
+        "labels": {"alertname": "DifmGrabTokenExpired", "severity": "warning",
+                   "service": "difm-grab"},
+        "annotations": {
+            "summary": "DI.FM grabber token expired",
+            "description": "Every channel was refused. Copy a fresh audio_token "
+                           "from the browser into DIFM_AUDIO_TOKEN in .env.",
+        },
+    }]})
+    try:
+        cid = subprocess.run(["docker", "ps", "-q", "-f", "name=mediastack_prometheus"],
+                             capture_output=True, text=True).stdout.split()[0]
+        subprocess.run(["docker", "exec", cid, "wget", "-qO-",
+                        "--header=Content-Type: application/json",
+                        "--post-data=" + payload, "http://alert-relay:8080/"],
+                       capture_output=True, text=True, check=True)
+        print("pushed a phone alert via alert-relay")
+    except Exception as e:  # the failed exit status still shows the problem
+        print(f"could not push the alert: {e}", file=sys.stderr)
+
+
 def main():
     load_env()
     ap = argparse.ArgumentParser(description="Grab whole DI.FM tracks into a staging folder.")
@@ -123,6 +153,8 @@ def main():
     ap.add_argument("--list-channels", action="store_true")
     ap.add_argument("--probe", metavar="CHANNEL", help="show the API reply shape for one channel")
     ap.add_argument("--max", type=int, default=0, help="stop after this many new files")
+    ap.add_argument("--notify", action="store_true",
+                    help="push a phone alert if every channel is refused (expired token)")
     ap.add_argument("--out", help="staging folder (overrides DIFM_STAGING_DIR)")
     args = ap.parse_args()
 
@@ -202,6 +234,8 @@ def main():
     print(f"{got} new files in {out}")
     if denied == len(wanted):
         print("every channel was refused: the audio_token has probably expired, re-copy it into .env")
+        if args.notify:
+            push_token_expired()
         return 1
     return 0
 
